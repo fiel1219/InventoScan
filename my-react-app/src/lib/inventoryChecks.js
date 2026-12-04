@@ -55,10 +55,23 @@ function checkSetupMissing(error) {
   return ['42P01', '42703', 'PGRST204', 'PGRST205'].includes(error?.code)
 }
 
-export async function loadShelfCheckStatuses(client, laboratoryId) {
+function checkMonthBounds(month) {
+  const start = new Date(`${month}-01T00:00:00`)
+  const end = new Date(start)
+  end.setMonth(end.getMonth() + 1, 1)
+  end.setHours(0, 0, 0, 0)
+  return [start.toISOString(), end.toISOString()]
+}
+
+export async function loadShelfCheckStatuses(client, laboratoryId, month) {
+  const filters = [['laboratory_id', laboratoryId]]
+  if (month) {
+    const [start, end] = checkMonthBounds(month)
+    filters.push(['checked_at', start, 'gte'], ['checked_at', end, 'lt'])
+  }
   const { data, error } = await loadPagedRows(client, 'inventory_checks', {
     columns: 'shelf_id_snapshot,checked_at,result',
-    filters: [['laboratory_id', laboratoryId]],
+    filters,
     orders: [['checked_at', { ascending: false }], ['id']],
   })
   if (checkSetupMissing(error)) return { setupRequired: true }
@@ -73,12 +86,16 @@ export async function loadShelfCheckStatuses(client, laboratoryId) {
   return { data: latestByShelf }
 }
 
-export async function loadInventoryChecks(client, laboratoryId, shelfId) {
+export async function loadInventoryChecks(client, laboratoryId, shelfId, month) {
   let request = client.from('inventory_checks')
     .select('id,shelf_id,shelf_id_snapshot,shelf_code,shelf_name,performed_by,checked_at,present_units,damaged_units,skipped_units,quantity_discrepancies,comments,item_results')
     .eq('laboratory_id', laboratoryId)
     .neq('result', 'pending')
   if (shelfId) request = request.eq('shelf_id_snapshot', shelfId)
+  if (month) {
+    const [start, end] = checkMonthBounds(month)
+    request = request.gte('checked_at', start).lt('checked_at', end)
+  }
   const result = await request.order('checked_at', { ascending: false }).order('id').limit(10)
   if (checkSetupMissing(result.error)) return { data: [], setupRequired: true, error: null }
   return result

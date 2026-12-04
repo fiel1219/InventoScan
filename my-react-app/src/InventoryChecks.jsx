@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import AppIcon from './AppIcon'
 import { supabase } from './lib/supabase'
 import { itemLabel, itemName } from './lib/inventory'
+import { localDateValue } from './lib/dates'
 import { checkSubmission, countedQuantity, inspectionItems, inspectionResultText, isInspectionReviewed, loadInventoryChecks, loadShelfCheckStatuses, quantityDifferenceLabel } from './lib/inventoryChecks'
 import './InventoryChecks.css'
 
@@ -38,36 +39,44 @@ function SavedCheck({ check, showItems }) {
 }
 
 export default function InventoryChecks({ laboratoryId, shelves, onChange, registerNavigationGuard, inventoryLoading, inventoryError, setupRequired }) {
+  const currentMonth = localDateValue().slice(0, 7)
+  const [month, setMonth] = useState(currentMonth)
+  const [monthInput, setMonthInput] = useState(month)
   const [shelfId, setShelfId] = useState(''), [snapshot, setSnapshot] = useState(null)
   const [findings, setFindings] = useState({}), [comments, setComments] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [success, setSuccess] = useState('')
-  const [history, setHistory] = useState([]), [historyLoading, setHistoryLoading] = useState(true)
-  const [historyError, setHistoryError] = useState(''), [historySetupRequired, setHistorySetupRequired] = useState(false)
+  const [historyResponse, setHistoryResponse] = useState(null)
   const [historyVersion, setHistoryVersion] = useState(0)
   const [statusVersion, setStatusVersion] = useState(0)
-  const [shelfStatuses, setShelfStatuses] = useState(null)
+  const [statusResponse, setStatusResponse] = useState(null)
   const pageHeading = useRef(null), shelfDetails = useRef(null), selectedCard = useRef(null)
   const shelfDetailsId = useId()
   const hasShelves = shelves.length > 0
+  const statusKey = `${laboratoryId}:${month}:${statusVersion}`
+  const historyKey = `${laboratoryId}:${month}:${shelfId}:${historyVersion}`
+  const shelfStatuses = statusResponse?.key === statusKey ? statusResponse.result : null
+  const historyResult = historyResponse?.key === historyKey ? historyResponse.result : null
+  const history = historyResult?.data || []
+  const historyError = historyResult?.error?.message
+  const historyLoading = !historyResult
+  const historySetupRequired = historyResult?.setupRequired
+  const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+
   useEffect(() => {
     if (!supabase || !hasShelves) return
     let active = true
-    loadShelfCheckStatuses(supabase, laboratoryId).then(result => {
-      if (active) setShelfStatuses(result)
-    }).catch(failure => {
-      if (active) setShelfStatuses({ error: failure })
-    })
+    const complete = result => { if (active) setStatusResponse({ key: statusKey, result }) }
+    loadShelfCheckStatuses(supabase, laboratoryId, month).then(complete).catch(error => complete({ error }))
     return () => { active = false }
-  }, [hasShelves, laboratoryId, statusVersion])
+  }, [hasShelves, laboratoryId, month, statusKey])
+
   useEffect(() => {
-    let active = true
     if (!supabase) return
-    loadInventoryChecks(supabase, laboratoryId, shelfId).then(result => {
-      if (!active) return
-      setHistory(result.data || []); setHistoryError(result.error?.message || ''); setHistorySetupRequired(Boolean(result.setupRequired)); setHistoryLoading(false)
-    }).catch(failure => { if (active) { setHistoryError(failure.message); setHistoryLoading(false) } })
+    let active = true
+    const complete = result => { if (active) setHistoryResponse({ key: historyKey, result }) }
+    loadInventoryChecks(supabase, laboratoryId, shelfId, month).then(complete).catch(error => complete({ error }))
     return () => { active = false }
-  }, [laboratoryId, shelfId, historyVersion])
+  }, [laboratoryId, shelfId, month, historyKey])
   useLayoutEffect(() => {
     if (shelfId) shelfDetails.current?.focus()
   }, [shelfId])
@@ -96,15 +105,24 @@ export default function InventoryChecks({ laboratoryId, shelves, onChange, regis
   function discardDraft() {
     return !busy && (!dirty || window.confirm('Discard this unfinished inventory check?'))
   }
+  function changeMonth(event) {
+    const value = event.currentTarget.value
+    setMonthInput(value)
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(value) && value >= '0001-01' && value <= currentMonth) {
+      if (value !== month) setSuccess('')
+      setMonth(value)
+    }
+  }
   function selectShelf(id, card) {
     if (!discardDraft()) return
     setShelfId(id); setSnapshot(null)
-    setFindings({}); setComments(''); setError(''); setSuccess(''); setHistoryLoading(true)
+    setFindings({}); setComments(''); setError(''); setSuccess('')
     if (id) selectedCard.current = card
     else (selectedCard.current?.isConnected ? selectedCard.current : pageHeading.current)?.focus()
   }
   function startInspection() {
     if (inspectionDisabled || !discardDraft()) return
+    setMonth(currentMonth); setMonthInput(currentMonth)
     setSnapshot(selectedShelf)
     setFindings({}); setComments(''); setError(''); setSuccess('')
   }
@@ -125,8 +143,9 @@ export default function InventoryChecks({ laboratoryId, shelves, onChange, regis
       if (failure) throw failure
       setSnapshot(null); setFindings({}); setComments('')
       setSuccess('Inventory check saved.')
-      setHistoryLoading(true); setHistoryVersion(value => value + 1)
-      setShelfStatuses(null); setStatusVersion(value => value + 1)
+      const savedMonth = localDateValue().slice(0, 7)
+      setMonth(savedMonth); setMonthInput(savedMonth)
+      setHistoryVersion(value => value + 1); setStatusVersion(value => value + 1)
       shelfDetails.current?.focus()
       const refreshed = await onChange()
       if (refreshed === false) setError('Your check was saved, but inventory could not be refreshed. Reload before starting another check.')
@@ -135,15 +154,21 @@ export default function InventoryChecks({ laboratoryId, shelves, onChange, regis
     } finally { setBusy(false) }
   }
   const historyContent = historyLoading ? <p role="status">Loading checks…</p>
-    : historyError ? <p role="alert" className="connection-error">{historyError} <button type="button" className="secondary" onClick={() => { setHistoryLoading(true); setHistoryVersion(value => value + 1) }}>Retry</button></p>
+    : historyError ? <p role="alert" className="connection-error">{historyError} <button type="button" className="secondary" onClick={() => setHistoryVersion(value => value + 1)}>Retry</button></p>
     : historySetupRequired ? null
-    : !history.length ? <p>No saved checks yet.</p>
+    : !history.length ? <p>No saved checks in {monthLabel}.</p>
     : history.map((check, index) => <SavedCheck key={check.id} check={check} showItems={Boolean(shelfId) && index === 0}/>)
 
   return <section className="card page inventory-checks-page">
-    <div className="cardhead"><div><h2 ref={pageHeading} tabIndex={-1}>Inventory Checks</h2></div></div>
+    <div className="cardhead check-page-heading">
+      <h2 ref={pageHeading} tabIndex={-1}>Inventory Checks</h2>
+      <label className="check-month-picker">Check month
+        <input type="month" value={monthInput} min="0001-01" max={currentMonth} placeholder="YYYY-MM"
+          disabled={busy} onChange={changeMonth} onBlur={() => setMonthInput(month)}/>
+      </label>
+    </div>
     {checkSetupRequired && <p className="connection-error" role="status">Inventory checks need a system update. Ask your System Admin to complete setup before saving checks.</p>}
-    {shelfStatuses?.error && <p role="alert" className="connection-error">Could not load shelf check statuses. <button type="button" className="secondary" onClick={() => { setShelfStatuses(null); setStatusVersion(value => value + 1) }}>Retry</button></p>}
+    {shelfStatuses?.error && <p role="alert" className="connection-error">Could not load shelf check statuses. <button type="button" className="secondary" onClick={() => setStatusVersion(value => value + 1)}>Retry</button></p>}
     {hasShelves && <div className="shelves" aria-label="Shelf check status" role="group">
       {shelves.map(shelf => {
         const checkedAt = shelfStatuses?.data?.get(shelf.id)
@@ -165,7 +190,7 @@ export default function InventoryChecks({ laboratoryId, shelves, onChange, regis
         <h3>{selectedShelf ? `${selectedShelf.name} · ${selectedShelf.code}` : 'Shelf no longer available'}</h3>
         <div className="check-shelf-actions">
           <button type="button" className="secondary" disabled={busy} onClick={() => selectShelf('')}>Back to shelves</button>
-          <button type="button" className="primary" disabled={inspectionDisabled || checkSetupRequired} onClick={startInspection}>{snapshot ? 'Reload shelf items' : history.length && !historyLoading ? 'Start another check' : 'Start inventory check'}</button>
+          <button type="button" className="primary" disabled={inspectionDisabled || checkSetupRequired} onClick={startInspection}>{snapshot ? 'Reload shelf items' : month !== currentMonth ? 'Start a check for today' : history.length ? 'Start another check' : 'Start inventory check'}</button>
         </div>
       </div>
       {!snapshot && error && <p role="alert" className="connection-error">{error}</p>}
@@ -192,12 +217,12 @@ export default function InventoryChecks({ laboratoryId, shelves, onChange, regis
         </>}
       </form>}
       <section className="check-history" aria-label="Saved checks for this shelf">
-        <h3>Saved checks</h3>
+        <h3>Saved checks in {monthLabel}</h3>
         {historyContent}
       </section>
     </section>}
     {!shelfId && <details className="check-history">
-      <summary>Recent laboratory checks</summary>
+      <summary>Laboratory checks in {monthLabel}</summary>
       {historyContent}
     </details>}
   </section>

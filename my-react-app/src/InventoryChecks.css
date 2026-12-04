@@ -1,3 +1,30 @@
+.check-page-heading {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.check-month-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: auto;
+  color: var(--theme-text, #1f3628);
+  font-size: var(--desktop-text-body, 14px);
+}
+
+.check-month-picker input {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--theme-border, #dce1eb);
+  border-radius: 7px;
+  background: var(--theme-surface, #fff);
+  color: inherit;
+  font: inherit;
+}
+
 .check-shelf-card {
   display: grid;
   align-content: start;
