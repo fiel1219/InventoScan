@@ -4,10 +4,11 @@
 
 @supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
   .auth-screen .login-card {
-    --theme-muted: #3c5345;
-    --brand-link: var(--brand-primary-hover);
+    --theme-muted: #304539;
+    --brand-heading: var(--brand-ink);
+    --brand-link: #065129;
     --theme-accent: var(--brand-link);
-    background: rgb(255 255 255 / 80%);
+    background: rgb(255 255 255 / 72%);
     border-inline-color: rgb(255 255 255 / 55%);
     border-bottom-color: rgb(255 255 255 / 55%);
     -webkit-backdrop-filter: blur(12px);
