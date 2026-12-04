@@ -132,9 +132,14 @@ header p,
 @supports ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
   .stats > .stat,
   .dashboard-shelves {
-    background-color: color-mix(in srgb, var(--theme-surface, #fff) var(--dashboard-card-opacity, 93%), transparent);
+    background-color: color-mix(in srgb, var(--theme-surface, #fff) var(--dashboard-card-opacity, 40%), transparent);
     -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
+  }
+
+  .app[data-theme="light"] :is(.stat, .dashboard-shelves) :is(h2, p, small, strong, em) {
+    color: var(--brand-ink);
+    text-shadow: 0 0 2px #fff, 0 0 6px #fff;
   }
 }
 

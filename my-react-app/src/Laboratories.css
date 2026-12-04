@@ -14,6 +14,10 @@
   text-overflow: ellipsis;
 }
 
+.app[data-theme="light"] .laboratory-switcher select.workspace {
+  background-color: color-mix(in srgb, var(--theme-surface-muted, #f7faf6) 40%, transparent);
+}
+
 .manage-laboratories {
   border: 0;
   background: none;
