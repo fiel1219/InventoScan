@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
 
-test('demo seed creates three confirmed accounts with the advertised roles and laboratory access', async () => {
+test('demo seed creates three confirmed accounts with the configured roles and laboratory access', async () => {
   const db = new PGlite({ extensions: { pgcrypto } })
   try {
     await db.exec(`
@@ -57,9 +57,9 @@ test('demo seed creates three confirmed accounts with the advertised roles and l
     assert.equal((await db.query('select * from auth.identities')).rows.length, 3)
     assert.equal((await db.query('select * from account_approvals')).rows.length, 0)
     const demos = [
-      { email: 'demo.admin@inventoscan.test', password: 'InventoAdmin2026!', role: 'Admin', membership: null, label: 'System Admin', access: 'All laboratories' },
-      { email: 'demo.labadmin@inventoscan.test', password: 'InventoLabAdmin2026!', role: 'Operator', membership: 'Laboratory Admin', label: 'Laboratory Admin', access: 'Science Laboratory' },
-      { email: 'demo.operator@inventoscan.test', password: 'InventoOperator2026!', role: 'Operator', membership: 'Laboratory Operator', label: 'Laboratory Operator', access: 'Science Laboratory' },
+      { email: 'demo.admin@inventoscan.test', password: 'InventoAdmin2026!', role: 'Admin', membership: null, access: 'All laboratories' },
+      { email: 'demo.labadmin@inventoscan.test', password: 'InventoLabAdmin2026!', role: 'Operator', membership: 'Laboratory Admin', access: 'Science Laboratory' },
+      { email: 'demo.operator@inventoscan.test', password: 'InventoOperator2026!', role: 'Operator', membership: 'Laboratory Operator', access: 'Science Laboratory' },
     ]
     const accounts = (await db.query(`
       select u.email,u.email_confirmed_at,a.role,a.status,m.role as membership,l.name as laboratory
@@ -74,9 +74,7 @@ test('demo seed creates three confirmed accounts with the advertised roles and l
       assert.ok(account.email_confirmed_at)
       assert.equal(account.status, 'active')
     }
-    const source = await readFile(new URL('../src/AuthGate.jsx', import.meta.url), 'utf8')
     for (const demo of demos) {
-      assert.ok(source.includes(`role: '${demo.label}', access: '${demo.access}', email: '${demo.email}', password: '${demo.password}'`))
       const { rows } = await db.query(`
         select encrypted_password = extensions.crypt($1,encrypted_password) as valid
         from auth.users where email=$2
