@@ -53,6 +53,7 @@ export default function App() {
   }, [theme])
   const [requestedPage,setPage] = useState('Dashboard')
   const [mobile,setMobile] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const navigationToggle = useRef(null)
   const inventoryCheckGuard = useRef(null)
   const registerInventoryCheckGuard = useCallback(guard => {
@@ -158,9 +159,10 @@ export default function App() {
   const tablePage = ['Returns','Transaction History','Reports','Users','Admin Approvals'].includes(page)
   const hidePageHeader = compactPage || page === 'Items'
   const shelvesPage = page === 'Dashboard' || page === 'Shelves'
+  const sidebarToggleLabel = sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
   const laboratoryControls = <LaboratorySelector laboratories={availableLaboratories} selectedId={laboratoryId} loading={loading || accountLoading} onManage={isSystemAdmin ? ()=>setManagingLaboratories(true) : undefined} onSelect={selectLaboratory}/>
   const administrationLinks = isSystemAdmin && <nav className={compactNavigation ? 'sidebar-admin-nav' : 'header-admin-nav'} aria-label="Administration">{admin.map(name => <button type="button" key={name} className={page === name ? 'active' : ''} aria-current={page === name ? 'page' : undefined} onClick={() => go(name)}><span aria-hidden="true">⚙</span> {name}</button>)}</nav>
-  return <div className={tablePage ? 'app table-view' : 'app'} data-theme={theme}><MainBrand theme={theme} onToggleTheme={() => setTheme(value => value === 'dark' ? 'light' : 'dark')}>
+  return <div className={tablePage ? 'app table-view' : 'app'} data-theme={theme} data-sidebar-collapsed={sidebarCollapsed}><MainBrand theme={theme} onToggleTheme={() => setTheme(value => value === 'dark' ? 'light' : 'dark')}>
       {!compactNavigation && <>{laboratoryControls}{administrationLinks}</>}
     </MainBrand>
     <aside id="app-sidebar" className={mobile ? 'side open' : 'side'}>
@@ -168,8 +170,13 @@ export default function App() {
       <div className="sidebar-user">
         <div className="user-avatar">{(currentUser?.full_name || 'U').charAt(0).toUpperCase()}</div>
         <div><b>{currentUser?.full_name || 'Loading user...'}</b><small>{currentUser?.email || ''}</small><span>{currentUser ? userRoleLabel(currentUser,userAssignments,laboratoryId) : 'Loading role…'}{currentUser?.role !== 'Admin' && userAssignments.some(row=>row.user_id===currentUser?.id && row.laboratory_id===laboratoryId) && selectedLaboratory && ` · ${selectedLaboratory.name}`}</span></div>
+        <button type="button" className="sidebar-toggle" aria-label={sidebarToggleLabel} title={sidebarToggleLabel} aria-expanded={!sidebarCollapsed} aria-controls="app-sidebar-navigation" onClick={() => setSidebarCollapsed(collapsed => !collapsed)}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={sidebarCollapsed ? 'M4 6h16M4 12h16M4 18h16' : 'M5 5v14m13-12-5 5 5 5'} />
+          </svg>
+        </button>
         {mobile && <button type="button" className="sidebar-close" aria-label="Close sidebar" title="Close sidebar" onClick={() => { setMobile(false); navigationToggle.current?.focus() }}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>}
-      </div><div className="sidebar-navigation">
+      </div><div id="app-sidebar-navigation" className="sidebar-navigation">
       {compactNavigation && <div className="sidebar-laboratories">{laboratoryControls}</div>}
       {visibleNavSections.map(section =>
       <section className="sidebar-section" key={section.title} aria-label={section.title}>
@@ -200,7 +207,7 @@ export default function App() {
     {page==='Items' && canAccessInventory && !migrationRequired && <ItemManagement canManage={canManageInventory} shelves={dbShelves} onChange={refreshInventory} onUnitQR={(shelf, unit) => setSelectedShelf({ ...shelf, qrUnit: unit })}/>}
     {page==='Reports' && canAccessInventory && !loading && !error && !migrationRequired && <Reports shelves={dbShelves}/>}
     {page==='Scan QR' && canAccessInventory && <InventoryScanner laboratoryId={scopedLaboratoryId} onChange={refreshInventory} migrationRequired={migrationRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired}/>}
-    {canAccessInventory && shelvesPage && <section className={page === 'Dashboard' ? 'card page shelves-panel dashboard-shelves' : 'card page shelves-panel'}>
+    {canAccessInventory && shelvesPage && <section className="card page shelves-panel">
       <div className="cardhead"><div><h2>{page==='Dashboard'?'Shelves':page}</h2><p>{loading?'Loading shelves…':`${shelves.length} ${shelves.length === 1 ? 'shelf' : 'shelves'}`}</p></div>
         <div className="shelf-page-actions">{canManageInventory && <button type="button" className="primary shelf-add-button" disabled={loading || Boolean(error) || migrationRequired} onClick={()=>setAddingShelf(true)}>Add shelf</button>}{(loading || error) && <Badge tone={error?'bad':''}>{loading?'Loading':'Error'}</Badge>}</div>
       </div>
@@ -294,7 +301,26 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], onOpen
       </TableScroll>}
     </section>
   }
-  if (isReturns) return <section className="card page table-page"><div className="cardhead"><div><h2>Returns</h2><p>Process borrowed items returned to the laboratory.</p></div><Badge>{activeReturns.length} active</Badge></div>{error && <div className="connection-error">{error}</div>}{returnStatusWarning}{!loading && !error && !activeReturns.length && <div className="empty">No active loan records are waiting for return.</div>}{activeReturns.length > 0 && <TableScroll label="Borrowed equipment"><table><thead><tr><th>REFERENCE</th><th>BORROWER</th><th>ITEM</th><th>BORROWED</th><th>EXPECTED RETURN</th><th>ACTION</th></tr></thead><tbody>{activeReturns.map(r => <tr key={r.id}><td><b>{r.reference}</b></td><td>{r.borrowers?.name || '—'}</td><td>{r.checkout_shelf_code || r.inventory_units?.shelves?.code || '—'} #{String(r.checkout_unit_number ?? r.inventory_units?.unit_number ?? '').padStart(3,'0')}</td><td>{new Date(r.borrowed_at).toLocaleDateString()}</td><td>{r.expected_return_at}</td><td><button className="primary" onClick={() => returnItem(r)}>Mark returned</button></td></tr>)}</tbody></table></TableScroll>}{returnModal}</section>
+  if (isReturns) return <>
+    <section className="card page table-page">
+      <div className="cardhead"><div><h2>Returns</h2><p>Process borrowed items returned to the laboratory.</p></div><Badge>{activeReturns.length} active</Badge></div>
+      {error && <div className="connection-error">{error}</div>}
+      {returnStatusWarning}
+      {!loading && !error && !activeReturns.length && <div className="empty">No active loan records are waiting for return.</div>}
+      {activeReturns.length > 0 && <TableScroll label="Borrowed equipment">
+        <table>
+          <thead><tr><th>REFERENCE</th><th>BORROWER</th><th>ITEM</th><th>BORROWED</th><th>EXPECTED RETURN</th><th>ACTION</th></tr></thead>
+          <tbody>{activeReturns.map(r => <tr key={r.id}>
+            <td><b>{r.reference}</b></td><td>{r.borrowers?.name || '—'}</td>
+            <td>{r.checkout_shelf_code || r.inventory_units?.shelves?.code || '—'} #{String(r.checkout_unit_number ?? r.inventory_units?.unit_number ?? '').padStart(3,'0')}</td>
+            <td>{new Date(r.borrowed_at).toLocaleDateString()}</td><td>{r.expected_return_at}</td>
+            <td><button className="primary" onClick={() => returnItem(r)}>Mark returned</button></td>
+          </tr>)}</tbody>
+        </table>
+      </TableScroll>}
+    </section>
+    {returnModal}
+  </>
   if (isApprovals) return <section className="card page table-page admin-approvals">
     <div className="cardhead">
       <div><h2>Admin Approvals</h2><p>Choose a system role before approving each account</p></div>

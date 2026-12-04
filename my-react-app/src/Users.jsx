@@ -84,7 +84,7 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
     } catch (failure) { setSaveError(failure.code === 'PGRST202' ? 'User assignments need a system update. Please contact an administrator.' : failure.message) }
     finally { setBusy(false) }
   }
-  return <section className="card page users-page table-page">
+  return <><section className="card page users-page table-page">
     <div className="cardhead"><div><h2>Users</h2><p>Manage accounts and assign laboratory roles.</p></div><span className="badge">{visible.length} users</span></div>
     {(setupRequired || laboratorySetupRequired) && <p role="status" className="connection-error">Laboratory assignments need a system update. Existing accounts are available to view.</p>}
     {error && <div role="alert" className="connection-error">{error} <button type="button" className="secondary" onClick={() => { setLoading(true); setError(''); setReload(value => value + 1) }}>Retry</button></div>}
@@ -100,6 +100,7 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
         return <tr key={user.id}><td><b>{user.full_name}</b></td><td>{user.email}</td><td>{user.role === 'Admin' ? <span className="badge">System Admin</span> : '—'}</td><td><div className="user-memberships">{user.role === 'Admin' ? <span>All laboratories</span> : memberships.length ? memberships.map(row => <div key={row.laboratory_id}><b>{name(row.laboratory_id)}</b><span>{row.role}</span></div>) : <span>Unassigned</span>}</div></td><td>{user.status}</td><td><div className="user-row-actions"><button type="button" className="secondary" disabled={busy || setupRequired || laboratorySetupRequired} onClick={() => open(user)} aria-label={`Manage assignments for ${user.full_name}`}>Manage roles</button><button type="button" className="user-delete-button" disabled={busy || !!deletionBlocked(user)} title={deletionBlocked(user) || undefined} aria-label={`Delete account for ${user.full_name}`} onClick={() => { setDeleting(user); setConfirmationEmail(''); setDeleteError(''); setSuccess('') }}>Delete account</button></div></td></tr>
       })}</tbody></table></TableScroll>}
     </>}
+    </section>
     {editing && <div className="modal-backdrop"><form id="user-assignment-dialog" className="user-assignment-dialog" role="dialog" aria-modal="true" aria-labelledby="user-assignment-title" onSubmit={save}>
       <h2 id="user-assignment-title">Manage roles</h2><p>{editing.full_name} · {editing.email}</p>
       <label>System role<select aria-label="System role" value={systemRole} disabled={busy} onChange={event => { setSystemRole(event.target.value); setSaveError('') }}><option value="Operator">Laboratory member</option><option value="Admin">System Admin</option></select></label>
@@ -125,5 +126,5 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
       {deleteError && <p role="alert" className="connection-error">{deleteError}</p>}
       <div className="user-assignment-actions"><button type="button" className="secondary" disabled={busy} onClick={() => setDeleting(null)}>Cancel</button><button type="submit" className="user-delete-button" disabled={busy || confirmationEmail.trim().toLowerCase() !== deleting.email.toLowerCase()}>{busy ? 'Deleting…' : 'Delete account permanently'}</button></div>
     </form></div>}
-  </section>
+  </>
 }

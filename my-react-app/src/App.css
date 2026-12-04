@@ -1,5 +1,6 @@
 .app {
   --app-header-height: 80px;
+  --app-sidebar-width: 238px;
   display: flex;
   min-height: 100vh;
   padding-top: var(--app-header-height);
@@ -7,7 +8,7 @@
 }
 
 .side {
-  width: 238px;
+  width: var(--app-sidebar-width);
   background: var(--theme-surface, #fff);
   border-right: 1px solid var(--theme-border, #e9ebf2);
   padding: 27px 14px;
@@ -131,20 +132,44 @@ header p,
 
 @supports ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
   .stats > .stat,
-  .dashboard-shelves {
-    background-color: color-mix(in srgb, var(--theme-surface, #fff) var(--dashboard-card-opacity, 5%), transparent);
-    -webkit-backdrop-filter: var(--dashboard-backdrop, blur(4px));
-    backdrop-filter: var(--dashboard-backdrop, blur(4px));
+  .app > main > .card {
+    background-color: color-mix(in srgb, var(--panel-glass-color, #fff) var(--panel-glass-opacity, 5%), transparent);
+    -webkit-backdrop-filter: var(--panel-glass-filter, blur(4px));
+    backdrop-filter: var(--panel-glass-filter, blur(4px));
   }
 
-  .app[data-theme="light"] :is(.stats > .stat, .dashboard-shelves) {
-    --dashboard-backdrop: blur(4px) brightness(42%);
+  .app[data-theme="light"] :is(.stats > .stat, main > .card) {
+    --panel-glass-filter: blur(4px) brightness(42%);
     --theme-border: #8ca596;
     --theme-muted: #fff;
     --brand-heading: #fff;
     --theme-success-text: #07522e;
     color: #fff;
     box-shadow: 0 4px 16px rgb(9 38 26 / 22%);
+  }
+
+  .app[data-theme="light"] > main > .card {
+    color-scheme: dark;
+    --theme-surface: #17261f;
+    --theme-surface-muted: #263a2f;
+    --theme-surface-accent: #354d3d;
+    --theme-text: #fff;
+    --theme-accent: #d9efdf;
+    --theme-warning-bg: #3b301b;
+    --theme-warning-text: #ffe1a3;
+    --theme-danger-bg: #41242a;
+    --theme-danger-text: #ffb3bd;
+    --brand-soft-green: var(--theme-surface-accent);
+    --brand-focus: var(--brand-yellow);
+  }
+
+  .app[data-theme="light"] > main > .card :where(input:not([type="checkbox"], [type="radio"]), textarea) {
+    background-color: var(--theme-surface);
+  }
+
+  .app[data-theme="light"] > main > .card .connection-error {
+    background: var(--theme-danger-bg);
+    color: var(--theme-danger-text);
   }
 }
 
@@ -411,7 +436,7 @@ td {
   .side {
     position: fixed;
     z-index: 3;
-    left: -245px;
+    left: calc(-7px - var(--app-sidebar-width));
     top: var(--app-header-height);
     bottom: 0;
     transition: left .2s;
@@ -824,7 +849,7 @@ td {
   }
 
   .app>main {
-    margin-left: 238px;
+    margin-left: var(--app-sidebar-width);
   }
 }
 
@@ -1022,8 +1047,29 @@ td {
   margin-bottom: 0;
 }
 
-.sidebar-close {
+.sidebar-close,
+.sidebar-toggle {
   display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--theme-border, #dce1eb);
+  border-radius: 8px;
+  background: var(--theme-surface-muted, #f6f7fb);
+  color: var(--theme-text, #303548);
+}
+
+:is(.sidebar-close, .sidebar-toggle):hover {
+  background: var(--theme-surface-accent, #fff5c2);
+}
+
+:is(.sidebar-close, .sidebar-toggle):focus-visible {
+  outline: 2px solid var(--theme-accent, #087238);
+  outline-offset: 2px;
 }
 
 .header-controls .laboratory-switcher {
@@ -1162,26 +1208,6 @@ td {
 
   .sidebar-close {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 36px;
-    height: 36px;
-    margin: 0;
-    padding: 6px;
-    border: 1px solid var(--theme-border, #dce1eb);
-    border-radius: 8px;
-    background: var(--theme-surface-muted, #f6f7fb);
-    color: var(--theme-text, #303548);
-  }
-
-  .sidebar-close:hover {
-    background: var(--theme-surface-accent, #fff5c2);
-  }
-
-  .sidebar-close:focus-visible {
-    outline: 2px solid var(--theme-accent, #087238);
-    outline-offset: 2px;
   }
 
   .stats {
@@ -1238,12 +1264,30 @@ td {
 
 @media (min-width: 1201px) and (hover: hover) and (pointer: fine) {
   .app {
+    --app-sidebar-width: 312px;
     --desktop-text-small: 13px;
     --desktop-text-body: 15px;
     --desktop-text-subheading: 18px;
     --desktop-text-heading: 22px;
     --desktop-text-dialog-title: 24px;
     font-size: 17px;
+  }
+
+  .sidebar-toggle {
+    display: flex;
+  }
+
+  .app[data-sidebar-collapsed="true"] {
+    --app-sidebar-width: 68px;
+  }
+
+  .app[data-sidebar-collapsed="true"] .sidebar-user {
+    justify-content: center;
+    padding: 0 0 14px;
+  }
+
+  .app[data-sidebar-collapsed="true"] :is(.sidebar-user > div, .sidebar-navigation, .sidebar-footer) {
+    display: none;
   }
 
   .app .connection-error,
