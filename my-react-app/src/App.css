@@ -132,18 +132,18 @@ header p,
 @supports ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
   .stats > .stat,
   .dashboard-shelves {
-    background-color: color-mix(in srgb, var(--theme-surface, #fff) var(--dashboard-card-opacity, 40%), transparent);
+    background-color: color-mix(in srgb, var(--theme-surface, #fff) var(--dashboard-card-opacity, 5%), transparent);
     -webkit-backdrop-filter: var(--dashboard-backdrop, blur(4px));
     backdrop-filter: var(--dashboard-backdrop, blur(4px));
   }
 
   .app[data-theme="light"] :is(.stats > .stat, .dashboard-shelves) {
-    --dashboard-backdrop: blur(4px) contrast(50%) brightness(160%);
-    --theme-border: #3a5246;
-    --theme-muted: var(--brand-ink);
-    --brand-heading: var(--brand-ink);
+    --dashboard-backdrop: blur(4px) brightness(42%);
+    --theme-border: #8ca596;
+    --theme-muted: #fff;
+    --brand-heading: #fff;
     --theme-success-text: #07522e;
-    color: var(--brand-ink);
+    color: #fff;
     box-shadow: 0 4px 16px rgb(9 38 26 / 22%);
   }
 }
