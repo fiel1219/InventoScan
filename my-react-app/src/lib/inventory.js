@@ -1,6 +1,7 @@
 import { itemKind } from './inventoryQR.js'
 
 export const activeUnits = shelf => (shelf.inventory_units || []).filter(unit => !unit.retired_at)
+export const shelfUnits = shelf => activeUnits(shelf).filter(unit => unit.status !== 'borrowed')
 export const availableUnits = shelf => activeUnits(shelf).filter(unit => unit.status === 'available' && unit.condition === 'good')
 export const recordQuantity = (unit, shelf) => itemKind(unit, shelf) === 'consumable' ? Number(unit.quantity ?? 1) : 1
 export const stockQuantity = shelf => activeUnits(shelf).reduce((total,unit) => total + recordQuantity(unit,shelf),0)

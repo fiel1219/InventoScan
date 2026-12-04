@@ -342,19 +342,6 @@
   justify-content: flex-start;
 }
 
-.unit-action-form .unit-return-confirmation {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  line-height: 1.5;
-}
-
-.unit-action-form .unit-return-confirmation input {
-  width: auto;
-  margin: 2px 0 0;
-  flex-shrink: 0;
-}
-
 .return-status-warning {
   margin: 16px 0;
   padding: 14px;
@@ -426,12 +413,6 @@
   font-size: var(--desktop-text-small, 11px);
   color: var(--theme-muted, #626b80);
   margin-right: auto;
-}
-
-.inventory-qr-modal .inventory-selection-help {
-  margin: 8px 0 0;
-  text-align: left;
-  font-size: var(--desktop-text-small, 11px);
 }
 
 .shelf-inventory-columns .inventory-item-select {

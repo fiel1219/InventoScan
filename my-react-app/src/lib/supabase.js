@@ -35,6 +35,16 @@ export async function fetchTransactions(activeOnly = false, laboratoryId = null)
   return loadTransactions(supabase, activeOnly, laboratoryId)
 }
 
+export async function returnEquipment({ loanId, unitId, condition, shelfId, reason }) {
+  const args = { p_condition: condition, p_destination_shelf_id: shelfId }
+  const { data, error } = loanId
+    ? await supabase.rpc('inventory_return', { ...args, p_transaction_id: loanId })
+    : await supabase.rpc('inventory_reconcile_return', { ...args, p_unit_id: unitId, p_reason: reason })
+  if (error?.code === 'PGRST202') throw new Error('Shelf placement for returns needs the latest database update. Contact your System Admin.')
+  if (error) throw error
+  return data
+}
+
 export async function fetchUsers() {
   if (!supabase) return { data: null, error: new Error('Connection setup required. Please contact an administrator.') }
   return loadPagedRows(supabase, 'user_accounts', { orders: [['full_name'], ['id']] })

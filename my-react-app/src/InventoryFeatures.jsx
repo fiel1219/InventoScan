@@ -92,7 +92,7 @@ function InventoryItemDetails({ shelf, item, consumable, canManage, busy, onClos
   const fields = [
     ['Reference', itemLabel(qrUnit, shelf)],
     ['Item name', consumable ? item.name : itemName(item, shelf)],
-    ['Shelf', [shelf.name, shelf.code].filter(Boolean).join(' · ')],
+    [!consumable && item.status === 'borrowed' ? 'Last shelf' : 'Shelf', [shelf.name, shelf.code].filter(Boolean).join(' · ')],
     ...(consumable ? [['Quantity', item.quantity], ['Available', item.available]] : [['Status', item.status.replaceAll('_', ' ')], ['Condition', item.condition]]),
   ]
 

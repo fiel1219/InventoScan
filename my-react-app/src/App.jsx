@@ -5,10 +5,10 @@ import AppIcon from './AppIcon'
 import BrandLogo from './BrandLogo'
 import DetailsDialog from './DetailsDialog'
 import TableScroll from './TableScroll'
-import { fetchShelves, fetchLaboratories, fetchTransactions, fetchApprovals, isSupabaseConfigured, supabase } from './lib/supabase'
-import { InventoryLabels, InventoryScanner } from './InventoryQR'
+import { fetchShelves, fetchLaboratories, fetchTransactions, fetchApprovals, isSupabaseConfigured, returnEquipment, supabase } from './lib/supabase'
+import { InventoryLabels, InventoryScanner, ReturnShelfSelect } from './InventoryQR'
 import { AddShelfDialog, ItemManagement, Reports } from './InventoryFeatures'
-import { activeUnits, shelfItems, stockQuantity, availableQuantity, inventoryCategoryTotals } from './lib/inventory'
+import { activeUnits, itemLabel, itemName, shelfItems, shelfUnits, availableQuantity, inventoryCategoryTotals } from './lib/inventory'
 import { LaboratorySelector, LaboratoryManager } from './Laboratories'
 import { storedLaboratory, rememberLaboratory } from './lib/laboratories'
 import Users from './Users'
@@ -160,8 +160,7 @@ export default function App() {
   const page = allowedPages.includes(requestedPage) ? requestedPage : 'Dashboard'
   const visibleNavSections = navSections.map(section => ({ ...section, items: section.items.filter(item =>
     allowedPages.includes(item.page) && (item.page !== 'Inventory Checks' || canInspect)) })).filter(section => section.items.length)
-  const canOperate = allowedPages.includes('Scan QR')
-  const shelves = dbShelves.filter(s => (s.code+' '+s.name+' '+shelfItems(s).map(item => item.name).join(' ')).toLowerCase().includes(query.toLowerCase()))
+  const shelves = dbShelves.filter(s => (s.code+' '+s.name+' '+shelfItems({ ...s, inventory_units: shelfUnits(s) }).map(item => item.name).join(' ')).toLowerCase().includes(query.toLowerCase()))
   const shelfCardCount = shelves.length + Number(canManageInventory)
   const emptyDesktopCards = emptyShelfCardCount(shelfCardCount, 3)
   const emptyTabletCards = emptyShelfCardCount(shelfCardCount, 2)
@@ -238,7 +237,7 @@ export default function App() {
     {page==='Inventory Checks' && canAccessInventory && canInspect && <InventoryChecks laboratoryId={scopedLaboratoryId} shelves={dbShelves} onChange={refreshInventory} registerNavigationGuard={registerInventoryCheckGuard} inventoryLoading={loading} inventoryError={error} setupRequired={migrationRequired || itemNamesRequired || itemCategoriesRequired}/>}
     {page==='Items' && canAccessInventory && !migrationRequired && <ItemManagement canManage={canManageInventory} shelves={dbShelves} onChange={refreshInventory}/>}
     {page==='Reports' && canAccessInventory && !loading && !error && !migrationRequired && <Reports shelves={dbShelves}/>}
-    {page==='Scan QR' && canAccessInventory && <InventoryScanner laboratoryId={scopedLaboratoryId} onChange={refreshInventory} migrationRequired={migrationRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired}/>}
+    {page==='Scan QR' && canAccessInventory && <InventoryScanner laboratoryId={scopedLaboratoryId} shelves={dbShelves} onChange={refreshInventory} migrationRequired={migrationRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired}/>}
     {canAccessInventory && shelvesPage && <section className="card page shelves-panel">
       <div className="cardhead"><div><h2>{page==='Dashboard'?'Shelves':page}</h2><p>{loading?'Loading shelves…':`${shelves.length} ${shelves.length === 1 ? 'shelf' : 'shelves'}`}</p></div>
         {(loading || error) && <Badge tone={error?'bad':''}>{loading?'Loading':'Error'}</Badge>}
@@ -249,10 +248,10 @@ export default function App() {
         {dbShelves.length ? <><p>No shelves match your search.</p><button type="button" className="secondary" onClick={()=>setQuery('')}>Clear search</button></> : <p>No shelves in this laboratory yet.</p>}
       </div>}
       <div className="shelves">{shelves.map(s=>{
-        const totals = inventoryCategoryTotals(s)
+        const totals = inventoryCategoryTotals({ ...s, inventory_units: shelfUnits(s) })
         return <article className="shelf" key={s.id} onClick={()=>setSelectedShelf(s)}><div className="shelf-card-heading"><AppIcon name="shelves" /><Badge>{availableQuantity(s)} available</Badge></div><h2>{s.name}</h2><p>{s.code}</p>{s.description && <p className="item-description">{s.description}</p>}<hr/>
           <div className="shelf-category-totals"><small><b>{totals.equipment}</b> total equipment</small><small><b>{totals.consumables}</b> total consumables</small></div>
-          <small className="shelf-stock-total"><b>{stockQuantity(s)}</b> total quantity <span>{activeUnits(s).filter(u=>u.status==='borrowed').length} borrowed</span></small>
+          <small className="shelf-stock-total"><b>{totals.equipment + totals.consumables}</b> total quantity <span>{activeUnits(s).filter(u=>u.status==='borrowed').length} borrowed</span></small>
         </article>
       })}
         {canManageInventory && <button type="button" className="shelf shelf-add-card" aria-label="Add shelf" aria-haspopup="dialog" title="Add shelf" disabled={loading || Boolean(error) || migrationRequired} onClick={() => setAddingShelf(true)}>
@@ -264,8 +263,8 @@ export default function App() {
       </div></div>
     </section>}
     {addingShelf && canManageInventory && <AddShelfDialog laboratoryId={scopedLaboratoryId} onClose={()=>setAddingShelf(false)} onSaved={async()=>{ setQuery(''); await refreshInventory(); setAddingShelf(false) }}/>}
-    {selectedShelf && dbShelves.some(shelf=>shelf.id===selectedShelf.id) && <InventoryLabels key={selectedShelf.id} shelf={dbShelves.find(shelf => shelf.id === selectedShelf.id)} shelves={dbShelves} close={()=>setSelectedShelf(null)} onChange={refreshInventory} canOperate={canOperate} canManage={canManageInventory} migrationRequired={migrationRequired} unitActionsRequired={unitActionsRequired} permanentDeleteRequired={permanentDeleteRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired} />}
-    {((canAccessInventory && ['Returns','Transaction History'].includes(page)) || (isSystemAdmin && page==='Admin Approvals')) && <DatabaseTable key={`${page}:${laboratoryId}`} laboratoryId={scopedLaboratoryId} page={page} onChange={refreshInventory} migrationRequired={migrationRequired} shelves={dbShelves} onOpenShelf={setSelectedShelf}/>}
+    {selectedShelf && dbShelves.some(shelf=>shelf.id===selectedShelf.id) && <InventoryLabels key={selectedShelf.id} shelf={dbShelves.find(shelf => shelf.id === selectedShelf.id)} shelves={dbShelves} close={()=>setSelectedShelf(null)} onChange={refreshInventory} canManage={canManageInventory} migrationRequired={migrationRequired} unitActionsRequired={unitActionsRequired} permanentDeleteRequired={permanentDeleteRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired} />}
+    {((canAccessInventory && ['Returns','Transaction History'].includes(page)) || (isSystemAdmin && page==='Admin Approvals')) && <DatabaseTable key={`${page}:${laboratoryId}`} laboratoryId={scopedLaboratoryId} page={page} onChange={refreshInventory} migrationRequired={migrationRequired} shelves={dbShelves}/>}
     </main></div>
 }
 
@@ -341,10 +340,12 @@ function TransactionHistory({ rows, loading, error }) {
   </>
 }
 
-function DatabaseTable({ page, onChange, migrationRequired, shelves = [], onOpenShelf, laboratoryId }) {
+function DatabaseTable({ page, onChange, migrationRequired, shelves = [], laboratoryId }) {
   const [returnBusy, setReturnBusy] = useState(false), [approvingId,setApprovingId] = useState(null)
   const [rows, setRows] = useState([]), [loading, setLoading] = useState(true), [error, setError] = useState('')
   const [returning, setReturning] = useState(null), [returnCondition, setReturnCondition] = useState('good')
+  const [returnShelfId, setReturnShelfId] = useState(''), [returnReason, setReturnReason] = useState('')
+  const [physicalReturn, setPhysicalReturn] = useState(false), [returnNotice, setReturnNotice] = useState('')
   useEffect(() => {
     let active = true
     const load = page === 'Returns' || page === 'Transaction History' ? fetchTransactions(page === 'Returns',laboratoryId) : page === 'Admin Approvals' ? fetchApprovals() : Promise.resolve({ data: [] })
@@ -356,21 +357,58 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], onOpen
   const isReturns = page === 'Returns', isHistory = page === 'Transaction History', isApprovals = page === 'Admin Approvals'
   const activeReturns = rows.filter(r => !r.returned_at)
   const activeLoanUnits = new Set(activeReturns.map(row => row.unit_id))
-  const shelvesNeedingReturnReview = shelves.filter(shelf => activeUnits(shelf).some(unit => unit.status === 'borrowed' && !activeLoanUnits.has(unit.id)))
-  const returnStatusWarning = !loading && !error && shelvesNeedingReturnReview.length > 0 && <div className="return-status-warning" role="status"><p>Some equipment is marked borrowed but has no active loan record. Open its shelf and use Return to confirm physical presence and correct its status.</p><div className="unit-action-buttons">{shelvesNeedingReturnReview.map(shelf => <button type="button" className="secondary" key={shelf.id} onClick={() => onOpenShelf(shelf)}>Review {shelf.code}</button>)}</div></div>
-  function returnItem(row) { setReturning(row); setReturnCondition('good') }
-  async function confirmReturn() {
+  const recoveryItems = isReturns ? shelves.flatMap(shelf => activeUnits(shelf)
+    .filter(unit => unit.status === 'borrowed' && !activeLoanUnits.has(unit.id)).map(unit => ({ shelf, unit }))) : []
+  const returnStatusWarning = !loading && !returnBusy && !error && recoveryItems.length > 0 && <div className="return-status-warning">
+    <p>Some equipment is marked borrowed without an active loan. Review it to confirm its physical return.</p>
+    <div className="unit-action-buttons">{recoveryItems.map(item => <button type="button" className="secondary" key={item.unit.id}
+      onClick={() => returnItem(item)}>Review {item.shelf.code} · {itemLabel(item.unit, item.shelf)}</button>)}</div>
+  </div>
+  function returnItem(item) {
+    setReturning(item); setReturnCondition('good'); setReturnShelfId(''); setReturnReason('')
+    setPhysicalReturn(false); setReturnNotice(''); setError('')
+  }
+  async function confirmReturn(event) {
+    event.preventDefault()
     if (migrationRequired) { setError('Complete the database setup shown above before returning items.'); return }
     if (!returning || returnBusy) return
+    const destination = shelves.find(shelf => shelf.id === returnShelfId && shelf.status === 'active')
+    if (!destination) { setError('Choose an active return shelf.'); return }
+    if (returning.unit && (!physicalReturn || !returnReason.trim())) {
+      setError('Confirm that the equipment is physically back and enter a reason.')
+      return
+    }
     setReturnBusy(true); setError('')
     try {
-      const { error: failure } = await supabase.rpc('inventory_return', { p_transaction_id: returning.id, p_condition: returnCondition })
-      if (failure) throw failure
-      setRows(previous => previous.filter(item => item.id !== returning.id)); setReturning(null)
+      const placed = await returnEquipment({ loanId: returning.loan?.id, unitId: returning.unit?.id,
+        condition: returnCondition, shelfId: destination.id, reason: returnReason.trim() })
+      if (returning.loan) setRows(previous => previous.filter(item => item.id !== returning.loan.id))
+      setReturnNotice(placed ? `Equipment returned to ${destination.name}.` : 'Return recorded. The equipment has another active loan.')
+      setReturning(null)
       await onChange()
     } catch (failure) { setError(failure.message) } finally { setReturnBusy(false) }
   }
-  const returnModal = returning && <div className="modal-backdrop"><div className="return-modal"><div className="return-modal-icon">↩</div><span className="eyebrow">PROCESS RETURN</span><h2>Return item</h2><p>Confirm the condition of <b>{returning.checkout_shelf_code || returning.inventory_units?.shelves?.code || 'the item'} #{String(returning.checkout_unit_number ?? returning.inventory_units?.unit_number ?? '').padStart(3,'0')}</b> returned by <b>{returning.borrowers?.name || 'the borrower'}</b>.</p><label>Return condition<select disabled={returnBusy} value={returnCondition} onChange={e=>setReturnCondition(e.target.value)}><option value="good">Good</option><option value="damaged">Damaged</option></select></label>{error && <div role="alert" className="connection-error">{error}</div>}<div className="return-modal-actions"><button className="secondary" onClick={()=>setReturning(null)} disabled={returnBusy}>Cancel</button><button className="primary" onClick={confirmReturn} disabled={returnBusy}>Confirm return</button></div></div></div>
+  const loan = returning?.loan
+  const checkoutNumber = loan?.checkout_unit_number ?? loan?.inventory_units?.unit_number
+  const checkoutShelf = loan?.checkout_shelf_code || loan?.inventory_units?.shelves?.code
+  const returnModal = returning && <div className="modal-backdrop">
+    <form className="return-modal" aria-label="Return item" onSubmit={confirmReturn}>
+      <div className="return-modal-icon">↩</div><h2>Return item</h2>
+      {loan ? <p>Confirm the return of <b>{loan.checkout_item_name || loan.inventory_units?.shelves?.item_type || 'equipment'}{checkoutShelf && checkoutNumber != null ? ` · ${checkoutShelf} #${String(checkoutNumber).padStart(3, '0')}` : ''}</b> from <b>{loan.borrowers?.name || 'the borrower'}</b>.</p>
+        : <p>Confirm the physical return of <b>{itemName(returning.unit, returning.shelf)} · {itemLabel(returning.unit, returning.shelf)}</b>.</p>}
+      <label>Return condition<select disabled={returnBusy} value={returnCondition} onChange={event => setReturnCondition(event.target.value)}><option value="good">Good</option><option value="damaged">Damaged</option></select></label>
+      <ReturnShelfSelect shelves={shelves} value={returnShelfId} onChange={setReturnShelfId} disabled={returnBusy}/>
+      {returning.unit && <>
+        <label>Return confirmation reason<textarea required maxLength={1000} disabled={returnBusy} value={returnReason} onChange={event => setReturnReason(event.target.value)}/></label>
+        <label className="unit-return-confirmation"><input type="checkbox" required disabled={returnBusy} checked={physicalReturn} onChange={event => setPhysicalReturn(event.target.checked)}/>Equipment is physically back in the laboratory</label>
+      </>}
+      {error && <div role="alert" className="connection-error">{error}</div>}
+      <div className="return-modal-actions">
+        <button type="button" className="secondary" onClick={() => { setReturning(null); setError('') }} disabled={returnBusy}>Cancel</button>
+        <button type="submit" className="primary" disabled={returnBusy || !returnShelfId}>Confirm return</button>
+      </div>
+    </form>
+  </div>
   async function approve(row, requestedRole) {
     if (approvingId) return
     setApprovingId(row.id);setError('')
@@ -385,7 +423,8 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], onOpen
   if (isReturns) return <>
     <section className="card page table-page">
       <div className="cardhead"><div><h2>Returns</h2><p>Process borrowed items returned to the laboratory.</p></div><Badge>{activeReturns.length} active</Badge></div>
-      {error && <div className="connection-error">{error}</div>}
+      {error && !returning && <div className="connection-error">{error}</div>}
+      {returnNotice && <p className="success-message" role="status">{returnNotice}</p>}
       {returnStatusWarning}
       {!loading && !error && !activeReturns.length && <div className="empty">No active loan records are waiting for return.</div>}
       {activeReturns.length > 0 && <TableScroll label="Borrowed equipment">
@@ -395,7 +434,7 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], onOpen
             <td><b>{r.reference}</b></td><td>{r.borrowers?.name || '—'}</td>
             <td>{r.checkout_shelf_code || r.inventory_units?.shelves?.code || '—'} #{String(r.checkout_unit_number ?? r.inventory_units?.unit_number ?? '').padStart(3,'0')}</td>
             <td>{new Date(r.borrowed_at).toLocaleDateString()}</td><td>{r.expected_return_at}</td>
-            <td><button className="primary" onClick={() => returnItem(r)}>Mark returned</button></td>
+            <td><button className="primary" onClick={() => returnItem({ loan: r })}>Mark returned</button></td>
           </tr>)}</tbody>
         </table>
       </TableScroll>}

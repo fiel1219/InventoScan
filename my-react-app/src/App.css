@@ -922,6 +922,8 @@ td {
 .return-modal {
   width: 430px;
   max-width: 100%;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
   background: var(--theme-surface, #fff);
   border: 1px solid var(--theme-border, #e4e7f0);
   border-radius: 16px;
@@ -939,13 +941,6 @@ td {
   color: var(--theme-accent, #087238);
   font-size: 22px;
   margin-bottom: 18px;
-}
-
-.return-modal .eyebrow {
-  font-size: var(--desktop-text-small, 10px);
-  color: var(--theme-accent, #087238);
-  font-weight: 700;
-  letter-spacing: .08em;
 }
 
 .return-modal h2 {
@@ -967,7 +962,18 @@ td {
   font-weight: 600;
 }
 
-.return-modal select {
+.return-modal label + label {
+  margin-top: 12px;
+}
+
+.return-modal .unit-return-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.return-modal select,
+.return-modal textarea {
   display: block;
   width: 100%;
   box-sizing: border-box;
@@ -976,6 +982,7 @@ td {
   border: 1px solid var(--theme-border, #dce1eb);
   border-radius: 8px;
   background: var(--theme-surface, #fff);
+  color: var(--theme-text, #20382a);
   font-size: var(--desktop-text-body, 13px);
 }
 
