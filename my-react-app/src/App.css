@@ -252,6 +252,24 @@ header p,
   margin-bottom: 18px;
 }
 
+.cardhead-with-search {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+
+.cardhead-with-search > div {
+  flex: 1 1 215px;
+  min-width: 0;
+}
+
+.cardhead .cardhead-search {
+  flex: 1.5 1 360px;
+  max-width: min(100%, 620px);
+  margin-inline-start: auto;
+  font-size: var(--desktop-text-body, 13px);
+}
+
 .cardhead button {
   border: 0;
   background: none;
@@ -300,22 +318,6 @@ td {
 
 .page {
   min-height: 500px;
-}
-
-.search {
-  border: 1px solid var(--theme-border, #e7e9f0);
-  border-radius: 7px;
-  padding: 8px 11px;
-  color: var(--theme-muted, #a0a6b7);
-  width: 260px;
-}
-
-.search input {
-  border: 0;
-  outline: 0;
-  margin-left: 6px;
-  width: 210px;
-  font-size: 12px;
 }
 
 .primary {
@@ -801,9 +803,8 @@ td {
 .sidebar-user small {
   font-size: 9px;
   color: var(--theme-muted, #9298ac);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .sidebar-user span {
@@ -909,6 +910,27 @@ td {
   }
 }
 
+.returns-search {
+  display: grid;
+  gap: 7px;
+  width: min(100%, 420px);
+  margin-bottom: 16px;
+  color: var(--theme-muted, #555d73);
+  font-size: var(--desktop-text-body, 13px);
+}
+
+.returns-search input,
+.cardhead-search {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--theme-border, #dce1eb);
+  border-radius: 7px;
+  background: var(--theme-surface, #fff);
+  color: var(--theme-text, #20382a);
+  font: inherit;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -931,21 +953,28 @@ td {
   box-shadow: 0 20px 60px #20243d33;
 }
 
+.return-modal-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 .return-modal-icon {
   width: 42px;
   height: 42px;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   border-radius: 12px;
   background: var(--theme-surface-accent, #fff5c2);
   color: var(--theme-accent, #087238);
   font-size: 22px;
-  margin-bottom: 18px;
 }
 
-.return-modal h2 {
+.return-modal-heading h2 {
   font-size: var(--desktop-text-dialog-title, 22px);
-  margin: 8px 0;
+  margin: 0;
 }
 
 .return-modal p {
@@ -1271,18 +1300,8 @@ td {
   overflow: hidden;
 }
 
-.shelves-panel>.cardhead,
-.shelves-panel>.search {
+.shelves-panel>.cardhead {
   flex-shrink: 0;
-}
-
-.shelves-panel>.search {
-  margin-bottom: 16px;
-  max-width: 100%;
-}
-
-.shelves-panel .search input {
-  max-width: calc(100% - 24px);
 }
 
 .shelves-scroll {
@@ -1514,12 +1533,15 @@ td {
     font-size: 14px;
   }
 
-  .sidebar-user small,
+  .sidebar-user small {
+    font-size: 10px;
+  }
+
   .sidebar-user span {
     font-size: 12px;
   }
 
-  .sidebar-user :is(b, small, span) {
+  .sidebar-user :is(b, span) {
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -1531,7 +1553,7 @@ td {
 
   .app > main > header:not(.inventory-page-header) p,
   .stat small,
-  .shelves-panel :is(.cardhead p, .shelf p, .cardhead button, .search input) {
+  .shelves-panel :is(.cardhead p, .shelf p, .cardhead button) {
     font-size: 15px;
   }
 

@@ -163,9 +163,12 @@ export function ItemManagement({ shelves, onChange, canManage = false }) {
     } finally { setBusy(false) }
   }
   return <><section className="card page inventory-feature item-management">
-    <div className="cardhead"><div><h2>Equipment and Consumables</h2><p>{allEquipment.length} equipment · {allConsumables.length} consumable items</p></div></div>
+    <div className="cardhead cardhead-with-search">
+      <div><h2>Equipment and Consumables</h2><p>{allEquipment.length} equipment · {allConsumables.length} consumable items</p></div>
+      <input className="cardhead-search" type="search" aria-label="Search items" value={query}
+        onChange={event => setQuery(event.target.value)} placeholder="Search by name, reference, or description"/>
+    </div>
     <Message error={error} success={success}/>
-    <label className="inventory-search">Search items<input aria-label="Search items" value={query} onChange={event => setQuery(event.target.value)} placeholder="Name, reference, or description"/></label>
     {canManage && unit && editingShelf && <form ref={editForm} className="inventory-form" aria-label="Edit item" onSubmit={save}>
       <h3>Edit {itemLabel(unit,editingShelf)} · {itemName(unit,editingShelf)}</h3>
       {editingGroup?.units.length>1 && <label>Stock record<select aria-label="Stock record" disabled={busy} value={unit.id} onChange={event => setUnit({ ...editingGroup.units.find(item => item.id === event.target.value) })}>{editingGroup.units.map(item => <option key={item.id} value={item.id} disabled={item.status === 'borrowed'}>{recordQuantity(item,editingShelf)} · {item.status.replaceAll('_',' ')} · {item.condition}</option>)}</select></label>}

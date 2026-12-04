@@ -136,11 +136,6 @@
   width: auto;
 }
 
-.inventory-search {
-  max-width: 420px;
-  margin: 18px 0;
-}
-
 button:disabled {
   opacity: .55;
   cursor: not-allowed;

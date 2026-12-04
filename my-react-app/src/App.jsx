@@ -239,10 +239,10 @@ export default function App() {
     {page==='Reports' && canAccessInventory && !loading && !error && !migrationRequired && <Reports shelves={dbShelves}/>}
     {page==='Scan QR' && canAccessInventory && <InventoryScanner laboratoryId={scopedLaboratoryId} shelves={dbShelves} onChange={refreshInventory} migrationRequired={migrationRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired}/>}
     {canAccessInventory && shelvesPage && <section className="card page shelves-panel">
-      <div className="cardhead"><div><h2>{page==='Dashboard'?'Shelves':page}</h2><p>{loading?'Loading shelves…':`${shelves.length} ${shelves.length === 1 ? 'shelf' : 'shelves'}`}</p></div>
+      <div className={page === 'Shelves' ? 'cardhead cardhead-with-search' : 'cardhead'}><div><h2>{page==='Dashboard'?'Shelves':page}</h2><p>{loading?'Loading shelves…':`${shelves.length} ${shelves.length === 1 ? 'shelf' : 'shelves'}`}</p></div>
         {(loading || error) && <Badge tone={error?'bad':''}>{loading?'Loading':'Error'}</Badge>}
+        {page === 'Shelves' && <input className="cardhead-search" type="search" aria-label="Search shelves" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search shelves…"/>}
       </div>
-      {page!=='Dashboard' && <div className="search">⌕ <input aria-label="Search shelves" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search shelves..."/></div>}
       <div className="shelves-scroll" role="region" aria-label="Shelves list" tabIndex={0}>
       {!loading && !error && !shelves.length && <div className="empty shelf-empty-state">
         {dbShelves.length ? <><p>No shelves match your search.</p><button type="button" className="secondary" onClick={()=>setQuery('')}>Clear search</button></> : <p>No shelves in this laboratory yet.</p>}
@@ -342,6 +342,7 @@ function TransactionHistory({ rows, loading, error }) {
 
 function DatabaseTable({ page, onChange, migrationRequired, shelves = [], laboratoryId }) {
   const [returnBusy, setReturnBusy] = useState(false), [approvingId,setApprovingId] = useState(null)
+  const [returnSearch, setReturnSearch] = useState('')
   const [rows, setRows] = useState([]), [loading, setLoading] = useState(true), [error, setError] = useState('')
   const [returning, setReturning] = useState(null), [returnCondition, setReturnCondition] = useState('good')
   const [returnShelfId, setReturnShelfId] = useState(''), [returnReason, setReturnReason] = useState('')
@@ -356,6 +357,14 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], labora
   }, [page,laboratoryId])
   const isReturns = page === 'Returns', isHistory = page === 'Transaction History', isApprovals = page === 'Admin Approvals'
   const activeReturns = rows.filter(r => !r.returned_at)
+  const search = returnSearch.trim().toLowerCase()
+  const matchingReturns = search ? activeReturns.filter(record => [
+    record.reference,
+    record.borrowers?.name,
+    record.checkout_item_name || record.inventory_units?.shelves?.item_type,
+    transactionItemLocation(record),
+    record.inventory_units?.shelves?.name,
+  ].some(value => value?.toLowerCase().includes(search))) : activeReturns
   const activeLoanUnits = new Set(activeReturns.map(row => row.unit_id))
   const recoveryItems = isReturns ? shelves.flatMap(shelf => activeUnits(shelf)
     .filter(unit => unit.status === 'borrowed' && !activeLoanUnits.has(unit.id)).map(unit => ({ shelf, unit }))) : []
@@ -393,7 +402,10 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], labora
   const checkoutShelf = loan?.checkout_shelf_code || loan?.inventory_units?.shelves?.code
   const returnModal = returning && <div className="modal-backdrop">
     <form className="return-modal" aria-label="Return item" onSubmit={confirmReturn}>
-      <div className="return-modal-icon">↩</div><h2>Return item</h2>
+      <div className="return-modal-heading">
+        <span className="return-modal-icon" aria-hidden="true">↩</span>
+        <h2>Return item</h2>
+      </div>
       {loan ? <p>Confirm the return of <b>{loan.checkout_item_name || loan.inventory_units?.shelves?.item_type || 'equipment'}{checkoutShelf && checkoutNumber != null ? ` · ${checkoutShelf} #${String(checkoutNumber).padStart(3, '0')}` : ''}</b> from <b>{loan.borrowers?.name || 'the borrower'}</b>.</p>
         : <p>Confirm the physical return of <b>{itemName(returning.unit, returning.shelf)} · {itemLabel(returning.unit, returning.shelf)}</b>.</p>}
       <label>Return condition<select disabled={returnBusy} value={returnCondition} onChange={event => setReturnCondition(event.target.value)}><option value="good">Good</option><option value="damaged">Damaged</option></select></label>
@@ -422,17 +434,21 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], labora
   if (isHistory) return <TransactionHistory rows={rows} loading={loading} error={error} />
   if (isReturns) return <>
     <section className="card page table-page">
-      <div className="cardhead"><div><h2>Returns</h2><p>Process borrowed items returned to the laboratory.</p></div><Badge>{activeReturns.length} active</Badge></div>
+      <div className="cardhead"><div><h2>Returns</h2><p>Process borrowed items returned to the laboratory.</p></div><Badge>{search && activeReturns.length ? `${matchingReturns.length} of ${activeReturns.length}` : activeReturns.length} active</Badge></div>
+      <label className="returns-search">Search returns
+        <input type="search" placeholder="Reference, borrower, or item" value={returnSearch} onChange={event => setReturnSearch(event.target.value)}/>
+      </label>
       {error && !returning && <div className="connection-error">{error}</div>}
       {returnNotice && <p className="success-message" role="status">{returnNotice}</p>}
       {returnStatusWarning}
       {!loading && !error && !activeReturns.length && <div className="empty">No active loan records are waiting for return.</div>}
-      {activeReturns.length > 0 && <TableScroll label="Borrowed equipment">
+      {activeReturns.length > 0 && !matchingReturns.length && <p className="empty" role="status">No active loans match your search.</p>}
+      {matchingReturns.length > 0 && <TableScroll label="Borrowed equipment">
         <table>
           <thead><tr><th>REFERENCE</th><th>BORROWER</th><th>ITEM</th><th>BORROWED</th><th>EXPECTED RETURN</th><th>ACTION</th></tr></thead>
-          <tbody>{activeReturns.map(r => <tr key={r.id}>
+          <tbody>{matchingReturns.map(r => <tr key={r.id}>
             <td><b>{r.reference}</b></td><td>{r.borrowers?.name || '—'}</td>
-            <td>{r.checkout_shelf_code || r.inventory_units?.shelves?.code || '—'} #{String(r.checkout_unit_number ?? r.inventory_units?.unit_number ?? '').padStart(3,'0')}</td>
+            <td>{transactionItemLocation(r) || '—'}</td>
             <td>{new Date(r.borrowed_at).toLocaleDateString()}</td><td>{r.expected_return_at}</td>
             <td><button className="primary" onClick={() => returnItem({ loan: r })}>Mark returned</button></td>
           </tr>)}</tbody>
