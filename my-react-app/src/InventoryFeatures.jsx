@@ -4,6 +4,7 @@ import { activeUnits, recordQuantity, itemLabel, itemName, shelfItems, inventory
 import { isConsumableUnit } from './lib/inventoryQR'
 import './InventoryFeatures.css'
 import DetailsDialog from './DetailsDialog'
+import { ItemQRPreview } from './InventoryQR'
 import TableScroll from './TableScroll'
 
 function Message({ error, success }) {
@@ -82,7 +83,8 @@ function ItemList({ kind, title, rows, search, onDetails }) {
   </section>
 }
 
-function InventoryItemDetails({ shelf, item, consumable, canManage, busy, onClose, onEdit, onUnitQR }) {
+function InventoryItemDetails({ shelf, item, consumable, canManage, busy, onClose, onEdit }) {
+  const [showQR, setShowQR] = useState(false)
   const units = consumable ? item.units : [item]
   const qrUnit = units[0]
   const editableUnit = units.find(unit => unit.status !== 'borrowed')
@@ -95,10 +97,15 @@ function InventoryItemDetails({ shelf, item, consumable, canManage, busy, onClos
   ]
 
   function close(action) {
+    if (action === 'qr' && !busy) {
+      setShowQR(true)
+      return
+    }
     onClose()
     if (action === 'edit' && canManage && !busy && editableUnit) onEdit(shelf, editableUnit, consumable ? item.key : undefined)
-    if (action === 'qr' && !busy) onUnitQR(shelf, qrUnit)
   }
+
+  if (showQR) return <ItemQRPreview shelf={shelf} unit={qrUnit} onBack={() => setShowQR(false)}/>
 
   return <DetailsDialog title={consumable ? 'Consumable details' : 'Equipment details'} onClose={close} actions={<>
     {canManage && <button type="submit" value="edit" className="secondary" disabled={busy || !editableUnit} title={!consumable && !editableUnit ? 'Return this equipment before editing it' : undefined}>Edit item</button>}
@@ -119,7 +126,7 @@ function InventoryItemDetails({ shelf, item, consumable, canManage, busy, onClos
   </DetailsDialog>
 }
 
-export function ItemManagement({ shelves, onChange, onUnitQR, canManage = false }) {
+export function ItemManagement({ shelves, onChange, canManage = false }) {
   const [query,setQuery] = useState('')
   const [details, setDetails] = useState(null)
   const [unit,setUnit] = useState(null), [editing,setEditing] = useState(null)
@@ -172,7 +179,7 @@ export function ItemManagement({ shelves, onChange, onUnitQR, canManage = false 
       <ItemList kind="consumable" title="Consumables" rows={consumables} search={search} onDetails={setDetails} />
     </div>
   </section>
-    {detailsRow && <InventoryItemDetails {...detailsRow} consumable={detailsConsumable} canManage={canManage} busy={busy} onClose={() => setDetails(null)} onEdit={edit} onUnitQR={onUnitQR} />}
+    {detailsRow && <InventoryItemDetails {...detailsRow} consumable={detailsConsumable} canManage={canManage} busy={busy} onClose={() => setDetails(null)} onEdit={edit} />}
   </>
 }
 

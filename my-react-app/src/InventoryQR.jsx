@@ -38,8 +38,25 @@ function QRLabel({ shelf, unit }) {
     <button className="primary full" onClick={download} disabled={!image}>Download QR</button></>
 }
 
+export function ItemQRPreview({ shelf, unit, onBack }) {
+  const dialog = useRef(null)
+  useEffect(() => {
+    if (!dialog.current.open) dialog.current.showModal()
+  }, [])
+
+  return <dialog ref={dialog} className="item-qr-dialog" aria-label="Item QR code" onClose={onBack} onClick={event => {
+    if (event.target === event.currentTarget) event.currentTarget.close()
+  }}>
+    <div className="modal qr-modal inventory-qr-modal">
+      <button type="button" className="x inventory-qr-back" aria-label="Back to item details" title="Back to item details"
+        autoFocus onClick={() => dialog.current.close()}><AppIcon name="back"/></button>
+      <div className="inventory-qr-body"><QRLabel shelf={shelf} unit={unit}/></div>
+    </div>
+  </dialog>
+}
+
 export function InventoryLabels({ shelf, shelves = [], close, onChange, canOperate = false, canManage = false, migrationRequired = false, unitActionsRequired = false, permanentDeleteRequired = false, itemNamesRequired = false, itemCategoriesRequired = false }) {
-  const [unitId, setUnitId] = useState(shelf.qrUnit?.id || null)
+  const [unitId, setUnitId] = useState(null)
   const [deleting, setDeleting] = useState(false), [deleteError, setDeleteError] = useState('')
   const [action, setAction] = useState(null), [destinationId, setDestinationId] = useState(''), [reason, setReason] = useState('')
   const [consumableAction, setConsumableAction] = useState(null)
