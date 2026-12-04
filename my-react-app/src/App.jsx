@@ -240,8 +240,8 @@ export default function App() {
     {page==='Scan QR' && canAccessInventory && <InventoryScanner laboratoryId={scopedLaboratoryId} shelves={dbShelves} onChange={refreshInventory} migrationRequired={migrationRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired}/>}
     {canAccessInventory && shelvesPage && <section className="card page shelves-panel">
       <div className={page === 'Shelves' ? 'cardhead cardhead-with-search' : 'cardhead'}><div><h2>{page==='Dashboard'?'Shelves':page}</h2><p>{loading?'Loading shelves…':`${shelves.length} ${shelves.length === 1 ? 'shelf' : 'shelves'}`}</p></div>
-        {(loading || error) && <Badge tone={error?'bad':''}>{loading?'Loading':'Error'}</Badge>}
         {page === 'Shelves' && <input className="cardhead-search" type="search" aria-label="Search shelves" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search shelves…"/>}
+        {(loading || error) && <Badge tone={error?'bad':''}>{loading?'Loading':'Error'}</Badge>}
       </div>
       <div className="shelves-scroll" role="region" aria-label="Shelves list" tabIndex={0}>
       {!loading && !error && !shelves.length && <div className="empty shelf-empty-state">
@@ -434,10 +434,12 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], labora
   if (isHistory) return <TransactionHistory rows={rows} loading={loading} error={error} />
   if (isReturns) return <>
     <section className="card page table-page">
-      <div className="cardhead"><div><h2>Returns</h2><p>Process borrowed items returned to the laboratory.</p></div><Badge>{search && activeReturns.length ? `${matchingReturns.length} of ${activeReturns.length}` : activeReturns.length} active</Badge></div>
-      <label className="returns-search">Search returns
-        <input type="search" placeholder="Reference, borrower, or item" value={returnSearch} onChange={event => setReturnSearch(event.target.value)}/>
-      </label>
+      <div className="cardhead cardhead-with-search returns-heading">
+        <div><h2>Returns</h2><p>Process borrowed items returned to the laboratory.</p></div>
+        <input className="cardhead-search" type="search" aria-label="Search returns" placeholder="Reference, borrower, or item"
+          value={returnSearch} onChange={event => setReturnSearch(event.target.value)}/>
+        <Badge>{search && activeReturns.length ? `${matchingReturns.length} of ${activeReturns.length}` : activeReturns.length} active</Badge>
+      </div>
       {error && !returning && <div className="connection-error">{error}</div>}
       {returnNotice && <p className="success-message" role="status">{returnNotice}</p>}
       {returnStatusWarning}

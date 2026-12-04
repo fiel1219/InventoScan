@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { activeUnits, recordQuantity, itemLabel, itemName, shelfItems, inventorySummary, downloadCsv } from './lib/inventory'
 import { isConsumableUnit } from './lib/inventoryQR'
@@ -83,7 +83,7 @@ function ItemList({ kind, title, rows, search, onDetails }) {
   </section>
 }
 
-function InventoryItemDetails({ shelf, item, consumable, canManage, busy, onClose, onEdit }) {
+function InventoryItemDetails({ shelf, item, consumable, canManage, onClose, onEdit }) {
   const [showQR, setShowQR] = useState(false)
   const units = consumable ? item.units : [item]
   const qrUnit = units[0]
@@ -97,19 +97,19 @@ function InventoryItemDetails({ shelf, item, consumable, canManage, busy, onClos
   ]
 
   function close(action) {
-    if (action === 'qr' && !busy) {
+    if (action === 'qr') {
       setShowQR(true)
       return
     }
     onClose()
-    if (action === 'edit' && canManage && !busy && editableUnit) onEdit(shelf, editableUnit, consumable ? item.key : undefined)
+    if (action === 'edit' && canManage && editableUnit) onEdit(shelf, editableUnit, consumable ? item.key : undefined)
   }
 
   if (showQR) return <ItemQRPreview shelf={shelf} unit={qrUnit} onBack={() => setShowQR(false)}/>
 
   return <DetailsDialog title={consumable ? 'Consumable details' : 'Equipment details'} onClose={close} actions={<>
-    {canManage && <button type="submit" value="edit" className="secondary" disabled={busy || !editableUnit} title={!consumable && !editableUnit ? 'Return this equipment before editing it' : undefined}>Edit item</button>}
-    <button type="submit" value="qr" className="secondary" disabled={busy}>View QR</button>
+    {canManage && <button type="submit" value="edit" className="secondary" aria-haspopup="dialog" disabled={!editableUnit} title={!consumable && !editableUnit ? 'Return this equipment before editing it' : undefined}>Edit item</button>}
+    <button type="submit" value="qr" className="secondary">View QR</button>
   </>}>
     <dl>
       {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd></div>)}
@@ -126,12 +126,88 @@ function InventoryItemDetails({ shelf, item, consumable, canManage, busy, onClos
   </DetailsDialog>
 }
 
+function ItemEditDialog({ shelf, initialUnit, stockRecords, onClose, onSaved }) {
+  const [unit, setUnit] = useState(initialUnit)
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const dialog = useRef(null)
+  const titleId = useId()
+  const hasStockChoices = stockRecords.length > 1
+
+  useEffect(() => {
+    if (!dialog.current.open) dialog.current.showModal()
+  }, [])
+
+  useEffect(() => {
+    if (!busy) return
+    function keepOpenWhileSaving(event) {
+      if (event.key === 'Escape' && dialog.current?.open) event.preventDefault()
+    }
+    document.addEventListener('keydown', keepOpenWhileSaving, true)
+    return () => document.removeEventListener('keydown', keepOpenWhileSaving, true)
+  }, [busy])
+
+  async function save(event) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true); setError('')
+    try {
+      const { error: failure } = await supabase.rpc('inventory_update_unit', {
+        p_id: unit.id, p_status: unit.status, p_condition: unit.condition, p_comment: unit.comment || '',
+      })
+      if (failure) throw failure
+    } catch (failure) {
+      setError(failure.code === '23505' ? 'This consumable already has stock with that status and condition. Choose a different combination.' : failure.message)
+      setBusy(false)
+      return
+    }
+    try {
+      await onSaved()
+    } finally {
+      dialog.current?.close()
+    }
+  }
+
+  return <dialog ref={dialog} className="details-dialog inventory-edit-dialog" aria-labelledby={titleId}
+    onCancel={event => { if (busy) event.preventDefault() }} onClose={onClose}>
+    <h2 id={titleId}>Edit {itemLabel(unit, shelf)} · {itemName(unit, shelf)}</h2>
+    <form className="inventory-feature inventory-form inventory-edit-form" aria-label="Edit item" onSubmit={save}>
+      {hasStockChoices && <label className="inventory-edit-full-width">Stock record
+        <select value={unit.id} disabled={busy} autoFocus
+          onChange={event => setUnit(stockRecords.find(item => item.id === event.target.value))}>
+          {stockRecords.map(stock => <option key={stock.id} value={stock.id} disabled={stock.status === 'borrowed'}>
+            {recordQuantity(stock, shelf)} · {stock.status.replaceAll('_', ' ')} · {stock.condition}
+          </option>)}
+        </select>
+      </label>}
+      <label>Status
+        <select value={unit.status} disabled={busy} autoFocus={!hasStockChoices}
+          onChange={event => setUnit({ ...unit, status: event.target.value })}>
+          {['available', 'under_maintenance', 'missing', 'not_found'].map(status =>
+            <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}
+        </select>
+      </label>
+      <label>Condition
+        <select value={unit.condition} disabled={busy} onChange={event => setUnit({ ...unit, condition: event.target.value })}>
+          <option value="good">Good</option><option value="damaged">Damaged</option>
+        </select>
+      </label>
+      <label className="inventory-edit-full-width">Comment
+        <textarea maxLength={1000} disabled={busy} value={unit.comment || ''} onChange={event => setUnit({ ...unit, comment: event.target.value })}/>
+      </label>
+      {error && <div className="connection-error inventory-edit-full-width" role="alert">{error}</div>}
+      <div className="inventory-buttons">
+        <button type="submit" className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save item'}</button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => dialog.current.close()}>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+}
+
 export function ItemManagement({ shelves, onChange, canManage = false }) {
   const [query,setQuery] = useState('')
   const [details, setDetails] = useState(null)
-  const [unit,setUnit] = useState(null), [editing,setEditing] = useState(null)
-  const [error,setError] = useState(''), [success,setSuccess] = useState(''), [busy,setBusy] = useState(false)
-  const editForm = useRef(null)
+  const [editing, setEditing] = useState(null)
+  const [success, setSuccess] = useState('')
   const search = query.trim().toLowerCase()
   const allEquipment = shelves.flatMap(shelf => activeUnits(shelf).filter(item => !isConsumableUnit(item,shelf)).map(item => ({ shelf,item })))
     .sort((a,b) => itemName(a.item,a.shelf).localeCompare(itemName(b.item,b.shelf)) || a.item.unit_number-b.item.unit_number || a.item.id.localeCompare(b.item.id))
@@ -145,22 +221,12 @@ export function ItemManagement({ shelves, onChange, canManage = false }) {
   const editingShelf = shelves.find(shelf => shelf.id === editing?.shelfId)
   const editingGroup = editing?.groupKey && editingShelf ? shelfItems(editingShelf).find(item => item.key === editing.groupKey) : null
   function edit(shelf,item,groupKey) {
-    if (!canManage || busy || item.status === 'borrowed') return
-    setEditing({ shelfId:shelf.id,groupKey });setUnit({ ...item });setError('');setSuccess('')
-    requestAnimationFrame(() => editForm.current?.scrollIntoView({ block:'nearest' }))
+    if (!canManage || item.status === 'borrowed') return
+    setEditing({ shelfId: shelf.id, unit: item, groupKey }); setSuccess('')
   }
-  async function save(event) {
-    event.preventDefault()
-    if (!canManage || busy || !unit) return
-    setBusy(true);setError('');setSuccess('')
-    try {
-      const { error:failure } = await supabase.rpc('inventory_update_unit',{ p_id:unit.id,p_status:unit.status,p_condition:unit.condition,p_comment:unit.comment || '' })
-      if (failure) throw failure
-      setUnit(null);setEditing(null);setSuccess('Item updated.')
-      await onChange()
-    } catch (failure) {
-      setError(failure.code === '23505' ? 'This consumable already has stock with that status and condition. Choose a different combination.' : failure.message)
-    } finally { setBusy(false) }
+  async function saved() {
+    setSuccess('Item updated.')
+    await onChange()
   }
   return <><section className="card page inventory-feature item-management">
     <div className="cardhead cardhead-with-search">
@@ -168,21 +234,15 @@ export function ItemManagement({ shelves, onChange, canManage = false }) {
       <input className="cardhead-search" type="search" aria-label="Search items" value={query}
         onChange={event => setQuery(event.target.value)} placeholder="Search by name, reference, or description"/>
     </div>
-    <Message error={error} success={success}/>
-    {canManage && unit && editingShelf && <form ref={editForm} className="inventory-form" aria-label="Edit item" onSubmit={save}>
-      <h3>Edit {itemLabel(unit,editingShelf)} · {itemName(unit,editingShelf)}</h3>
-      {editingGroup?.units.length>1 && <label>Stock record<select aria-label="Stock record" disabled={busy} value={unit.id} onChange={event => setUnit({ ...editingGroup.units.find(item => item.id === event.target.value) })}>{editingGroup.units.map(item => <option key={item.id} value={item.id} disabled={item.status === 'borrowed'}>{recordQuantity(item,editingShelf)} · {item.status.replaceAll('_',' ')} · {item.condition}</option>)}</select></label>}
-      <label>Status<select aria-label="Status" disabled={busy} value={unit.status} onChange={event => setUnit({ ...unit,status:event.target.value })}>{['available','under_maintenance','missing','not_found'].map(status => <option key={status} value={status}>{status.replaceAll('_',' ')}</option>)}</select></label>
-      <label>Condition<select aria-label="Condition" disabled={busy} value={unit.condition} onChange={event => setUnit({ ...unit,condition:event.target.value })}><option value="good">Good</option><option value="damaged">Damaged</option></select></label>
-      <label>Comment<textarea aria-label="Comment" maxLength={1000} disabled={busy} value={unit.comment || ''} onChange={event => setUnit({ ...unit,comment:event.target.value })}/></label>
-      <div className="inventory-buttons"><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save item'}</button><button type="button" className="secondary" disabled={busy} onClick={() => { setUnit(null);setEditing(null);setError('') }}>Cancel</button></div>
-    </form>}
+    <Message success={success}/>
     <div className="item-inventory-columns">
       <ItemList kind="equipment" title="Equipment" rows={equipment} search={search} onDetails={setDetails} />
       <ItemList kind="consumable" title="Consumables" rows={consumables} search={search} onDetails={setDetails} />
     </div>
   </section>
-    {detailsRow && <InventoryItemDetails {...detailsRow} consumable={detailsConsumable} canManage={canManage} busy={busy} onClose={() => setDetails(null)} onEdit={edit} />}
+    {detailsRow && <InventoryItemDetails {...detailsRow} consumable={detailsConsumable} canManage={canManage} onClose={() => setDetails(null)} onEdit={edit} />}
+    {canManage && editingShelf && <ItemEditDialog shelf={editingShelf} initialUnit={editing.unit} stockRecords={editingGroup?.units || []}
+      onClose={() => setEditing(null)} onSaved={saved}/>}
   </>
 }
 
