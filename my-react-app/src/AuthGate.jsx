@@ -85,9 +85,9 @@ export default function AuthGate() {
     } catch (failure) { setError(failure.message) } finally { registrationInProgress.current = false; setSigningIn(false) }
   }
 
-  if (loading) return <div className="login-screen"><div className="login-card">Connecting securely…</div></div>
+  if (loading) return <div className="login-screen auth-screen"><div className="login-card">Connecting securely…</div></div>
   if (session) return <App />
-  return <div className="login-screen"><div className="login-card">
+  return <div className="login-screen auth-screen"><div className="login-card">
     <form onSubmit={registering ? register : event => { event.preventDefault(); signIn({ email, password }) }}>
       <div className="login-brand"><BrandLogo className="login-logo"/><div><strong className="login-brand-name">VSU InventoScan</strong><p className="eyebrow">INVENTORY SYSTEM</p></div></div>
       <h2>{registering ? 'Create an account' : 'Welcome back'}</h2>
@@ -100,7 +100,24 @@ export default function AuthGate() {
           <label htmlFor="auth-password">Password</label>
           <div className="password-input">
             <input id="auth-password" type={showPassword ? 'text' : 'password'} autoComplete={registering ? 'new-password' : 'current-password'} value={password} onChange={event => setPassword(event.target.value)} minLength="6" required />
-            <button type="button" aria-controls="auth-password" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword(visible => !visible)}>{showPassword ? 'Hide' : 'Show'}</button>
+            <button
+              type="button"
+              className="password-toggle"
+              aria-controls="auth-password"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              onClick={() => setShowPassword(visible => !visible)}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                {showPassword ? (
+                  <path d="M3 3l18 18M10.6 6.1A10.6 10.6 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.2M6.4 7.9A16.6 16.6 0 0 0 3 12s3.5 6 9 6a8.8 8.8 0 0 0 4.1-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+                ) : (
+                  <>
+                    <path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </>
+                )}
+              </svg>
+            </button>
           </div>
         </div>
         <button className="primary login-button" disabled={!supabase}>{signingIn ? 'Please wait…' : registering ? 'Request operator access' : 'Sign in to VSU InventoScan'}</button>

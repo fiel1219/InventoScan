@@ -101,26 +101,6 @@ select {
   outline: 0;
 }
 
-.password-input {
-  display: flex;
-  margin-top: 6px;
-}
-
-.password-input input {
-  margin-top: 0;
-  border-radius: 7px 0 0 7px;
-}
-
-.password-input button {
-  border: 1px solid #e4e6ed;
-  border-left: 0;
-  background: #fff;
-  border-radius: 0 7px 7px 0;
-  color: var(--brand-link);
-  font-size: 11px;
-  padding: 0 10px;
-}
-
 .login-button {
   width: 100%;
   margin-top: 20px;
