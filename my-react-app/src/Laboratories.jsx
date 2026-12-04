@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import './Laboratories.css'
+import AppIcon from './AppIcon'
 
 export function LaboratorySelector({ laboratories, selectedId, onSelect, onManage, loading }) {
   return <div className="laboratory-switcher">
@@ -8,7 +9,7 @@ export function LaboratorySelector({ laboratories, selectedId, onSelect, onManag
       {!laboratories.length && <option value="">{loading ? 'Loading laboratories…' : onManage ? 'No laboratories yet' : 'No assigned laboratories'}</option>}
       {laboratories.map(lab => <option key={lab.id} value={lab.id}>{lab.name}</option>)}
     </select>
-    {onManage && <button type="button" className="manage-laboratories" disabled={loading} onClick={onManage}>Manage laboratories</button>}
+    {onManage && <button type="button" className="manage-laboratories" disabled={loading} onClick={onManage}><AppIcon name="laboratory" /><span>Manage laboratories</span></button>}
   </div>
 }
 

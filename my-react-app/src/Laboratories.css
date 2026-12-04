@@ -19,6 +19,9 @@
 }
 
 .manage-laboratories {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 0;
   background: none;
   padding: 5px 10px;
@@ -26,6 +29,11 @@
   font-size: 11px;
   text-align: left;
   cursor: pointer;
+}
+
+.manage-laboratories .app-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .laboratory-backdrop {

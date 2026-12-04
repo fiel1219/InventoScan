@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
 import './Theme.css'
+import AppIcon from './AppIcon'
 import BrandLogo from './BrandLogo'
 import TableScroll from './TableScroll'
 import { fetchShelves, fetchLaboratories, fetchTransactions, fetchApprovals, isSupabaseConfigured, supabase } from './lib/supabase'
@@ -16,23 +17,30 @@ import { canCheckInventory } from './lib/inventoryChecks'
 import { navigationPages, canManageLaboratoryInventory } from './lib/navigationAccess'
 
 const navSections = [
-  { title: 'Overview', items: [{ page: 'Dashboard', icon: '⌂' }] },
+  { title: 'Overview', items: [{ page: 'Dashboard', icon: 'dashboard' }] },
   { title: 'Inventory', items: [
-    { page: 'Shelves', icon: '▥' },
-    { page: 'Items', label: 'Equipment and Consumables', icon: '▦' },
-    { page: 'Inventory Checks', icon: '▥' },
+    { page: 'Shelves', icon: 'shelves' },
+    { page: 'Items', label: 'Equipment and Consumables', icon: 'inventory' },
+    { page: 'Inventory Checks', icon: 'checks' },
   ] },
   { title: 'Daily Operations', items: [
-    { page: 'Scan QR', icon: '▤' },
-    { page: 'Returns', icon: '↔' },
+    { page: 'Scan QR', icon: 'scan' },
+    { page: 'Returns', icon: 'returns' },
   ] },
   { title: 'Records & Reports', items: [
-    { page: 'Transaction History', icon: '✓' },
-    { page: 'Reports', icon: '▧' },
+    { page: 'Transaction History', icon: 'history' },
+    { page: 'Reports', icon: 'reports' },
   ] },
 ]
-const admin = ['Users','Admin Approvals']
+const admin = [{ page: 'Users', icon: 'users' }, { page: 'Admin Approvals', icon: 'approvals' }]
 const Badge = ({children,tone=''}) => <span className={'badge '+tone}>{children}</span>
+
+function NavigationButton({ item, active, onNavigate }) {
+  return <button type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => onNavigate(item.page)}>
+    <AppIcon name={item.icon} />
+    <span>{item.label || item.page}</span>
+  </button>
+}
 
 export default function App() {
   const [compactNavigation, setCompactNavigation] = useState(() => window.matchMedia('(max-width: 1200px)').matches)
@@ -161,7 +169,9 @@ export default function App() {
   const shelvesPage = page === 'Dashboard' || page === 'Shelves'
   const sidebarToggleLabel = sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
   const laboratoryControls = <LaboratorySelector laboratories={availableLaboratories} selectedId={laboratoryId} loading={loading || accountLoading} onManage={isSystemAdmin ? ()=>setManagingLaboratories(true) : undefined} onSelect={selectLaboratory}/>
-  const administrationLinks = isSystemAdmin && <nav className={compactNavigation ? 'sidebar-admin-nav' : 'header-admin-nav'} aria-label="Administration">{admin.map(name => <button type="button" key={name} className={page === name ? 'active' : ''} aria-current={page === name ? 'page' : undefined} onClick={() => go(name)}><span aria-hidden="true">⚙</span> {name}</button>)}</nav>
+  const administrationLinks = isSystemAdmin && <nav className={compactNavigation ? 'sidebar-admin-nav' : 'header-admin-nav'} aria-label="Administration">
+    {admin.map(item => <NavigationButton key={item.page} item={item} active={page === item.page} onNavigate={go} />)}
+  </nav>
   return <div className={tablePage ? 'app table-view' : 'app'} data-theme={theme} data-sidebar-collapsed={sidebarCollapsed}><MainBrand theme={theme} onToggleTheme={() => setTheme(value => value === 'dark' ? 'light' : 'dark')}>
       {!compactNavigation && <>{laboratoryControls}{administrationLinks}</>}
     </MainBrand>
@@ -181,11 +191,11 @@ export default function App() {
       {visibleNavSections.map(section =>
       <section className="sidebar-section" key={section.title} aria-label={section.title}>
         <h2 className="sidebar-section-title">{section.title}</h2>
-        <nav aria-label={section.title}>{section.items.map(item => <button type="button" className={page===item.page?'active':''} aria-current={page===item.page?'page':undefined} onClick={()=>go(item.page)} key={item.page}><span aria-hidden="true">{item.icon}</span> {item.label || item.page}</button>)}</nav>
+        <nav aria-label={section.title}>{section.items.map(item => <NavigationButton key={item.page} item={item} active={page === item.page} onNavigate={go} />)}</nav>
       </section>
     )}
       {compactNavigation && isSystemAdmin && <section className="sidebar-section" aria-label="Administration links"><h2 className="sidebar-section-title">Administration</h2>{administrationLinks}</section>}
-    </div><nav className="sidebar-footer" aria-label="Account"><button type="button" onClick={()=>{if(canLeaveInventoryCheck())supabase?.auth.signOut()}}><span aria-hidden="true">↪</span> Log out</button></nav></aside>
+    </div><nav className="sidebar-footer" aria-label="Account"><button type="button" onClick={()=>{if(canLeaveInventoryCheck())supabase?.auth.signOut()}}><AppIcon name="logout" /><span>Log out</span></button></nav></aside>
     {managingLaboratories && isSystemAdmin && <LaboratoryManager laboratories={laboratories} shelves={allShelves} setupRequired={laboratorySetupRequired} onClose={()=>setManagingLaboratories(false)} onChange={async preferredId=>{
       const nextId = typeof preferredId === 'string' && preferredId !== laboratoryId && !canLeaveInventoryCheck() ? undefined : preferredId
       if(!await refreshInventory(nextId))throw new Error('Changes were saved, but inventory could not be refreshed. Refresh the page.')
@@ -201,7 +211,20 @@ export default function App() {
     {!migrationRequired && permanentDeleteRequired && !loading && <section className="card inventory-alerts" role="status"><h2>Deletion update required</h2><p>Ask an administrator to enable permanent deletion for shelves and items.</p></section>}
     {!migrationRequired && itemNamesRequired && !loading && <section className="card inventory-alerts" role="status"><h2>Item management update required</h2><p>Ask an administrator to update item management before adding named items or issuing stock by item.</p></section>}
     {!migrationRequired && !itemNamesRequired && itemCategoriesRequired && !loading && <section className="card inventory-alerts" role="status"><h2>Consumable stock update required</h2><p>Ask an administrator to update consumable stock tracking before adding or issuing quantities.</p></section>}
-    {page==='Dashboard' && canAccessInventory && <section className="stats">{[['Shelves',dbShelves.length,'Total shelves','▥'],['Equipments',inventoryTotals.equipment,'Total equipment','▤'],['Consumables',inventoryTotals.consumables,'Total quantity','▦']].map((x,i)=><div className="stat" key={x[0]}><div className="stat-heading"><i className={'c'+i} aria-hidden="true">{x[3]}</i><small>{x[0]}</small></div><strong>{loading?'…':x[1]}</strong><em>{x[2]}</em></div>)}</section>}
+    {page==='Dashboard' && canAccessInventory && <section className="stats">
+      {[
+        { icon: 'shelves', label: 'Shelves', count: dbShelves.length, description: 'Total shelves' },
+        { icon: 'equipment', label: 'Equipments', count: inventoryTotals.equipment, description: 'Total equipment' },
+        { icon: 'consumables', label: 'Consumables', count: inventoryTotals.consumables, description: 'Total quantity' },
+      ].map(({ icon, label, count, description }) => <div className="stat" key={icon}>
+        <div className="stat-heading">
+          <span className={`stat-icon stat-icon-${icon}`}><AppIcon name={icon} /></span>
+          <small>{label}</small>
+        </div>
+        <strong>{loading ? '…' : count}</strong>
+        <em>{description}</em>
+      </div>)}
+    </section>}
     {page==='Users' && isSystemAdmin && <Users currentUser={currentUser} laboratories={laboratories} laboratorySetupRequired={laboratorySetupRequired} onAccountChange={()=>setAccountVersion(value=>value+1)}/>}
     {page==='Inventory Checks' && canAccessInventory && canInspect && <InventoryChecks laboratoryId={scopedLaboratoryId} shelves={dbShelves} onChange={refreshInventory} registerNavigationGuard={registerInventoryCheckGuard} inventoryLoading={loading} inventoryError={error} setupRequired={migrationRequired || itemNamesRequired || itemCategoriesRequired}/>}
     {page==='Items' && canAccessInventory && !migrationRequired && <ItemManagement canManage={canManageInventory} shelves={dbShelves} onChange={refreshInventory} onUnitQR={(shelf, unit) => setSelectedShelf({ ...shelf, qrUnit: unit })}/>}
@@ -216,7 +239,7 @@ export default function App() {
       {!loading && !error && !shelves.length && <div className="empty shelf-empty-state">{dbShelves.length ? <><p>No shelves match your search.</p><button type="button" className="secondary" onClick={()=>setQuery('')}>Clear search</button></> : <><p>{canManageInventory ? 'No shelves yet. Add your first shelf to start managing inventory.' : 'No shelves in this laboratory yet.'}</p>{canManageInventory && <button type="button" className="primary" disabled={migrationRequired} onClick={()=>setAddingShelf(true)}>Add your first shelf</button>}</>}</div>}
       <div className="shelves">{shelves.map(s=>{
         const totals = inventoryCategoryTotals(s)
-        return <article className="shelf" key={s.id} onClick={()=>setSelectedShelf(s)}><div><i>▥</i><Badge>{availableQuantity(s)} available</Badge></div><h2>{s.name}</h2><p>{s.code}</p>{s.description && <p className="item-description">{s.description}</p>}<hr/>
+        return <article className="shelf" key={s.id} onClick={()=>setSelectedShelf(s)}><div className="shelf-card-heading"><AppIcon name="shelves" /><Badge>{availableQuantity(s)} available</Badge></div><h2>{s.name}</h2><p>{s.code}</p>{s.description && <p className="item-description">{s.description}</p>}<hr/>
           <div className="shelf-category-totals"><small><b>{totals.equipment}</b> total equipment</small><small><b>{totals.consumables}</b> total consumables</small></div>
           <small className="shelf-stock-total"><b>{stockQuantity(s)}</b> total quantity <span>{activeUnits(s).filter(u=>u.status==='borrowed').length} borrowed</span></small>
         </article>

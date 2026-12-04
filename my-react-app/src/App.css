@@ -64,7 +64,9 @@ nav {
 }
 
 nav button {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
   border: 0;
   background: none;
@@ -75,11 +77,20 @@ nav button {
   font-size: 13px;
 }
 
-nav button.active,
-nav button:hover {
+.app-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+nav button.active {
   background: var(--theme-surface-accent, #fff5c2);
   color: var(--theme-accent, #087238);
   font-weight: 600;
+}
+
+nav button:hover:not(.active) {
+  background: var(--brand-soft-green, #e8f5ec);
+  color: var(--brand-heading, #0b6233);
 }
 
 main {
@@ -191,29 +202,25 @@ header p,
   white-space: nowrap;
 }
 
-.stat i {
-  position: static;
+.stat-icon {
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
-  padding: 3px;
-  border-radius: 5px;
-  font-size: 12px;
-  line-height: 1;
-  font-style: normal;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--brand-soft-yellow);
+  color: var(--brand-link);
 }
 
-.c0 {
-  background: var(--theme-surface-accent, #fff5c2);
-  color: var(--theme-accent, #087238);
+.stat-icon .app-icon {
+  width: 16px;
+  height: 16px;
 }
 
-.c1 {
+.stat-icon-equipment {
   background: var(--theme-success-bg, #e5f8ee);
-  color: var(--theme-success-text, #43b879);
-}
-
-.c2 {
-  background: var(--theme-warning-bg, #fff1e2);
-  color: var(--theme-warning-text, #eb9941);
+  color: var(--theme-success-text, #07522e);
 }
 
 .stat small,
@@ -338,13 +345,16 @@ td {
   box-shadow: 0 8px 24px #5961a11a;
 }
 
-.shelf i {
-  font-size: 22px;
-  font-style: normal;
+.shelf-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
 
-.shelf .badge {
-  float: right;
+.shelf-card-heading .app-icon {
+  width: 24px;
+  height: 24px;
 }
 
 .shelf h2 {
@@ -830,12 +840,6 @@ td {
   border-top: 1px solid var(--theme-border, #edf0f5);
 }
 
-.sidebar-footer button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .sidebar-footer button:focus-visible {
   outline: 2px solid var(--brand-focus);
   outline-offset: 2px;
@@ -1088,7 +1092,6 @@ td {
 }
 
 .header-controls .manage-laboratories {
-  display: block;
   margin: 0;
   white-space: nowrap;
 }
@@ -1223,13 +1226,20 @@ td {
     gap: 4px;
   }
 
-  .stat i {
-    font-size: 10px;
+  .stat-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .stat-icon .app-icon {
+    width: 12px;
+    height: 12px;
   }
 
   .stat small {
     font-size: 10px;
     line-height: 1.15;
+    white-space: normal;
     overflow-wrap: anywhere;
   }
 
@@ -1252,9 +1262,14 @@ td {
     gap: 3px;
   }
 
-  .stat i {
-    padding: 2px;
-    font-size: 8px;
+  .stat-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .stat-icon .app-icon {
+    width: 10px;
+    height: 10px;
   }
 
   .stat small {
