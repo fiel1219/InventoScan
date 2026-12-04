@@ -80,7 +80,7 @@
 .table-scroll .table-empty {
   padding: 24px 12px;
   color: var(--theme-muted, #737b91);
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   border-bottom: 0;
 }
 

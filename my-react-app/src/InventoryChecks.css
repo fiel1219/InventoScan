@@ -11,7 +11,7 @@
   gap: 8px;
   flex: 1;
   min-width: 180px;
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   color: var(--theme-muted, #555d73);
 }
 
@@ -39,13 +39,13 @@
 
 .check-progress h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--desktop-text-subheading, 16px);
 }
 
 .check-progress span,
 .check-help,
 .check-save>span {
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   color: var(--theme-muted, #737b91);
   line-height: 1.6;
 }
@@ -73,13 +73,13 @@
 }
 
 .check-item-info b {
-  font-size: 14px;
+  font-size: var(--desktop-text-body, 14px);
 }
 
 .check-item-info span,
 .check-item-info small,
 .check-item-info p {
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   color: var(--theme-muted, #737b91);
   margin: 0;
   line-height: 1.5;
@@ -101,7 +101,7 @@
 .check-item legend,
 .check-note,
 .check-comments {
-  font-size: 11px;
+  font-size: var(--desktop-text-small, 11px);
   color: var(--theme-muted, #555d73);
 }
 
@@ -122,7 +122,7 @@
   padding: 10px;
   border: 1px solid var(--theme-border, #dce1eb);
   border-radius: 7px;
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   cursor: pointer;
 }
 
@@ -154,7 +154,7 @@
 }
 
 .check-skip-reason {
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   color: var(--theme-muted, #737b91);
   align-self: center;
   line-height: 1.6;
@@ -185,12 +185,12 @@
 }
 
 .check-history h3 {
-  font-size: 15px;
+  font-size: var(--desktop-text-subheading, 15px);
   margin: 0 0 12px;
 }
 
 .check-history>p {
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   color: var(--theme-muted, #737b91);
 }
 
@@ -199,7 +199,7 @@
   border-radius: 8px;
   margin-top: 10px;
   padding: 14px;
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
 }
 
 .check-history summary {
@@ -258,11 +258,11 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 16px;
+  font-size: var(--desktop-text-subheading, 16px);
 }
 
 .check-category>h3>span {
-  font-size: 11px;
+  font-size: var(--desktop-text-small, 11px);
   font-weight: 400;
   color: var(--theme-muted, #737b91);
 }
@@ -291,7 +291,7 @@
 .check-count>label {
   display: grid;
   gap: 7px;
-  font-size: 11px;
+  font-size: var(--desktop-text-small, 11px);
   color: var(--theme-muted, #555d73);
 }
 
@@ -308,7 +308,7 @@
 
 .check-count p {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   line-height: 1.5;
 }
 

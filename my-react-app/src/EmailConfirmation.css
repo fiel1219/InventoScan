@@ -49,3 +49,21 @@
 .confirmation-resend .confirmation-notice {
   margin: 12px 0 0;
 }
+
+@media (min-width: 1201px) and (hover: hover) and (pointer: fine) {
+  .email-confirmation h1 {
+    font-size: 32px;
+  }
+
+  .email-confirmation .login-brand-name {
+    font-size: 20px;
+  }
+
+  .email-confirmation :is(p, label, .confirmation-button, .confirmation-back, .login-error) {
+    font-size: 15px;
+  }
+
+  .email-confirmation input {
+    font-size: 17px;
+  }
+}

@@ -4,7 +4,7 @@
 
 .inventory-feature>p,
 .inventory-alerts p {
-  font-size: 13px;
+  font-size: var(--desktop-text-body, 13px);
   color: var(--theme-muted, #69758b);
   line-height: 1.6;
 }
@@ -16,7 +16,7 @@
 
 .inventory-alerts ul {
   padding-left: 20px;
-  font-size: 13px;
+  font-size: var(--desktop-text-body, 13px);
   line-height: 1.9;
   color: var(--theme-warning-text, #765324);
 }
@@ -42,7 +42,7 @@
 .inventory-feature label {
   display: grid;
   gap: 7px;
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   color: var(--theme-muted, #555d73);
 }
 
@@ -81,14 +81,14 @@
   background: var(--brand-primary);
   color: var(--brand-primary-text);
   padding: 10px 15px;
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
 }
 
 .inventory-feature .cardhead button.secondary {
   border: 1px solid var(--theme-border, #dce1eb);
   color: var(--theme-muted, #626b80);
   padding: 10px 15px;
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
 }
 
 .inventory-table {
@@ -191,7 +191,7 @@ button:disabled {
   border: 0;
   border-radius: 7px;
   padding: 10px 15px;
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   font-weight: 600;
 }
 
@@ -217,7 +217,7 @@ button:disabled {
 }
 
 .shelf-form-modal>h2 {
-  font-size: 20px;
+  font-size: var(--desktop-text-dialog-title, 20px);
   padding-right: 28px;
 }
 
@@ -241,18 +241,18 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
+  font-size: var(--desktop-text-subheading, 16px);
   margin: 0;
 }
 
 .item-list-section>h3>span {
-  font-size: 11px;
+  font-size: var(--desktop-text-small, 11px);
   font-weight: 400;
   color: var(--theme-muted, #737b91);
 }
 
 .item-list-empty {
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   color: var(--theme-muted, #737b91);
   padding: 12px 0;
   margin: 0;
