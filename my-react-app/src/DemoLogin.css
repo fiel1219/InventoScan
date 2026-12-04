@@ -4,21 +4,39 @@
 
 @supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
   .auth-screen .login-card {
-    --theme-muted: #304539;
-    --brand-heading: var(--brand-ink);
-    --brand-link: #065129;
-    --theme-accent: var(--brand-link);
-    background: rgb(255 255 255 / 72%);
+    --theme-muted: #fff;
+    --brand-heading: #fff;
+    --theme-accent: #fff;
+    background: rgb(255 255 255 / 20%);
     border-inline-color: rgb(255 255 255 / 55%);
     border-bottom-color: rgb(255 255 255 / 55%);
+    color: #fff;
+    text-shadow: 0 1px 3px #000, 0 0 6px #000;
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
+  }
+
+  .auth-screen .login-card .login-brand .eyebrow,
+  .auth-screen .login-card .resend-confirmation-link {
+    color: inherit;
+  }
+
+  .auth-screen .login-card .auth-switch {
+    text-shadow: inherit;
   }
 
   .auth-screen .login-card input {
     background: rgb(255 255 255 / 65%);
     border-color: #779282;
     color: var(--theme-text);
+  }
+
+  .auth-screen .login-card .demo-login-button {
+    --brand-heading: var(--brand-ink);
+  }
+
+  .auth-screen .login-card :is(input, .login-button, .password-toggle, .demo-login-button, .login-error) {
+    text-shadow: none;
   }
 }
 
