@@ -2,9 +2,22 @@
   background: #082417 url('./assets/computer-lab-login.jpg') center / cover no-repeat;
 }
 
-@media (max-aspect-ratio: 3/4) {
-  .login-screen.auth-screen {
-    background-position: left center;
+@supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+  .auth-screen .login-card {
+    --theme-muted: #3c5345;
+    --brand-link: var(--brand-primary-hover);
+    --theme-accent: var(--brand-link);
+    background: rgb(255 255 255 / 80%);
+    border-inline-color: rgb(255 255 255 / 55%);
+    border-bottom-color: rgb(255 255 255 / 55%);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  .auth-screen .login-card input {
+    background: rgb(255 255 255 / 65%);
+    border-color: #779282;
+    color: var(--theme-text);
   }
 }
 
@@ -88,7 +101,7 @@
   cursor: wait;
 }
 
-.password-input input:focus-visible {
+.auth-screen .login-card input:focus-visible {
   outline: 2px solid var(--brand-focus);
   outline-offset: 2px;
 }

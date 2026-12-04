@@ -200,7 +200,7 @@ export default function App() {
     {page==='Items' && canAccessInventory && !migrationRequired && <ItemManagement canManage={canManageInventory} shelves={dbShelves} onChange={refreshInventory} onUnitQR={(shelf, unit) => setSelectedShelf({ ...shelf, qrUnit: unit })}/>}
     {page==='Reports' && canAccessInventory && !loading && !error && !migrationRequired && <Reports shelves={dbShelves}/>}
     {page==='Scan QR' && canAccessInventory && <InventoryScanner laboratoryId={scopedLaboratoryId} onChange={refreshInventory} migrationRequired={migrationRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired}/>}
-    {canAccessInventory && shelvesPage && <section className="card page shelves-panel">
+    {canAccessInventory && shelvesPage && <section className={page === 'Dashboard' ? 'card page shelves-panel dashboard-shelves' : 'card page shelves-panel'}>
       <div className="cardhead"><div><h2>{page==='Dashboard'?'Shelves':page}</h2><p>{loading?'Loading shelves…':`${shelves.length} ${shelves.length === 1 ? 'shelf' : 'shelves'}`}</p></div>
         <div className="shelf-page-actions">{canManageInventory && <button type="button" className="primary shelf-add-button" disabled={loading || Boolean(error) || migrationRequired} onClick={()=>setAddingShelf(true)}>Add shelf</button>}{(loading || error) && <Badge tone={error?'bad':''}>{loading?'Loading':'Error'}</Badge>}</div>
       </div>

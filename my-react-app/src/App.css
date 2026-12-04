@@ -129,6 +129,15 @@ header p,
   border-radius: 10px;
 }
 
+@supports ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
+  .stats > .stat,
+  .dashboard-shelves {
+    background-color: color-mix(in srgb, var(--theme-surface, #fff) var(--dashboard-card-opacity, 93%), transparent);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+}
+
 .stat {
   padding: 18px;
   position: relative;

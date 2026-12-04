@@ -6,6 +6,7 @@
 .app[data-theme="dark"] {
   color-scheme: dark;
   --theme-surface: #191919;
+  --dashboard-card-opacity: 82%;
   --theme-surface-muted: #242424;
   --theme-surface-accent: #393219;
   --theme-text: #f5f5f5;
