@@ -35,6 +35,11 @@ const navSections = [
 const admin = [{ page: 'Users', icon: 'users' }, { page: 'Admin Approvals', icon: 'approvals' }]
 const Badge = ({children,tone=''}) => <span className={'badge '+tone}>{children}</span>
 
+function emptyShelfCardCount(cardCount, columns) {
+  const rows = Math.max(2, Math.ceil(cardCount / columns))
+  return rows * columns - cardCount
+}
+
 function NavigationButton({ item, active, onNavigate }) {
   return <button type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => onNavigate(item.page)}>
     <AppIcon name={item.icon} />
@@ -156,6 +161,9 @@ export default function App() {
     allowedPages.includes(item.page) && (item.page !== 'Inventory Checks' || canInspect)) })).filter(section => section.items.length)
   const canOperate = allowedPages.includes('Scan QR')
   const shelves = dbShelves.filter(s => (s.code+' '+s.name+' '+shelfItems(s).map(item => item.name).join(' ')).toLowerCase().includes(query.toLowerCase()))
+  const shelfCardCount = shelves.length + Number(canManageInventory)
+  const emptyDesktopCards = emptyShelfCardCount(shelfCardCount, 3)
+  const emptyTabletCards = emptyShelfCardCount(shelfCardCount, 2)
   const inventoryTotals = dbShelves.reduce((totals,shelf) => {
     const shelfTotals = inventoryCategoryTotals(shelf)
     totals.equipment += shelfTotals.equipment
@@ -182,7 +190,7 @@ export default function App() {
         <div><b>{currentUser?.full_name || 'Loading user...'}</b><small>{currentUser?.email || ''}</small><span>{currentUser ? userRoleLabel(currentUser,userAssignments,laboratoryId) : 'Loading role…'}{currentUser?.role !== 'Admin' && userAssignments.some(row=>row.user_id===currentUser?.id && row.laboratory_id===laboratoryId) && selectedLaboratory && ` · ${selectedLaboratory.name}`}</span></div>
         <button type="button" className="sidebar-toggle" aria-label={sidebarToggleLabel} title={sidebarToggleLabel} aria-expanded={!sidebarCollapsed} aria-controls="app-sidebar-navigation" onClick={() => setSidebarCollapsed(collapsed => !collapsed)}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d={sidebarCollapsed ? 'M4 6h16M4 12h16M4 18h16' : 'M5 5v14m13-12-5 5 5 5'} />
+            <path d={sidebarCollapsed ? 'M4 6h16M4 12h16M4 18h16' : 'm6 6 12 12M18 6 6 18'} />
           </svg>
         </button>
         {mobile && <button type="button" className="sidebar-close" aria-label="Close sidebar" title="Close sidebar" onClick={() => { setMobile(false); navigationToggle.current?.focus() }}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>}
@@ -232,18 +240,27 @@ export default function App() {
     {page==='Scan QR' && canAccessInventory && <InventoryScanner laboratoryId={scopedLaboratoryId} onChange={refreshInventory} migrationRequired={migrationRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired}/>}
     {canAccessInventory && shelvesPage && <section className="card page shelves-panel">
       <div className="cardhead"><div><h2>{page==='Dashboard'?'Shelves':page}</h2><p>{loading?'Loading shelves…':`${shelves.length} ${shelves.length === 1 ? 'shelf' : 'shelves'}`}</p></div>
-        <div className="shelf-page-actions">{canManageInventory && <button type="button" className="primary shelf-add-button" disabled={loading || Boolean(error) || migrationRequired} onClick={()=>setAddingShelf(true)}>Add shelf</button>}{(loading || error) && <Badge tone={error?'bad':''}>{loading?'Loading':'Error'}</Badge>}</div>
+        {(loading || error) && <Badge tone={error?'bad':''}>{loading?'Loading':'Error'}</Badge>}
       </div>
       {page!=='Dashboard' && <div className="search">⌕ <input aria-label="Search shelves" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search shelves..."/></div>}
       <div className="shelves-scroll" role="region" aria-label="Shelves list" tabIndex={0}>
-      {!loading && !error && !shelves.length && <div className="empty shelf-empty-state">{dbShelves.length ? <><p>No shelves match your search.</p><button type="button" className="secondary" onClick={()=>setQuery('')}>Clear search</button></> : <><p>{canManageInventory ? 'No shelves yet. Add your first shelf to start managing inventory.' : 'No shelves in this laboratory yet.'}</p>{canManageInventory && <button type="button" className="primary" disabled={migrationRequired} onClick={()=>setAddingShelf(true)}>Add your first shelf</button>}</>}</div>}
+      {!loading && !error && !shelves.length && <div className="empty shelf-empty-state">
+        {dbShelves.length ? <><p>No shelves match your search.</p><button type="button" className="secondary" onClick={()=>setQuery('')}>Clear search</button></> : <p>No shelves in this laboratory yet.</p>}
+      </div>}
       <div className="shelves">{shelves.map(s=>{
         const totals = inventoryCategoryTotals(s)
         return <article className="shelf" key={s.id} onClick={()=>setSelectedShelf(s)}><div className="shelf-card-heading"><AppIcon name="shelves" /><Badge>{availableQuantity(s)} available</Badge></div><h2>{s.name}</h2><p>{s.code}</p>{s.description && <p className="item-description">{s.description}</p>}<hr/>
           <div className="shelf-category-totals"><small><b>{totals.equipment}</b> total equipment</small><small><b>{totals.consumables}</b> total consumables</small></div>
           <small className="shelf-stock-total"><b>{stockQuantity(s)}</b> total quantity <span>{activeUnits(s).filter(u=>u.status==='borrowed').length} borrowed</span></small>
         </article>
-      })}</div></div>
+      })}
+        {canManageInventory && <button type="button" className="shelf shelf-add-card" aria-label="Add shelf" aria-haspopup="dialog" title="Add shelf" disabled={loading || Boolean(error) || migrationRequired} onClick={() => setAddingShelf(true)}>
+          <AppIcon name="plus" />
+        </button>}
+        {!loading && !error && !query && Array.from({ length: Math.max(emptyDesktopCards, emptyTabletCards) }, (_, index) => (
+          <div key={`empty-shelf-${index}`} className="shelf-placeholder" aria-hidden="true" data-desktop={index < emptyDesktopCards} data-tablet={index < emptyTabletCards} />
+        ))}
+      </div></div>
     </section>}
     {addingShelf && canManageInventory && <AddShelfDialog laboratoryId={scopedLaboratoryId} onClose={()=>setAddingShelf(false)} onSaved={async()=>{ setQuery(''); await refreshInventory(); setAddingShelf(false) }}/>}
     {selectedShelf && dbShelves.some(shelf=>shelf.id===selectedShelf.id) && <InventoryLabels key={selectedShelf.id + (selectedShelf.qrUnit?.id || '')} shelf={{ ...(dbShelves.find(shelf => shelf.id === selectedShelf.id) || selectedShelf), qrUnit: selectedShelf.qrUnit }} shelves={dbShelves} close={()=>setSelectedShelf(null)} onChange={refreshInventory} canOperate={canOperate} canManage={canManageInventory} migrationRequired={migrationRequired} unitActionsRequired={unitActionsRequired} permanentDeleteRequired={permanentDeleteRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired} />}

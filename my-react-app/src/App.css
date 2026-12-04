@@ -334,15 +334,55 @@ td {
   gap: 15px;
 }
 
-.shelf {
+.shelf,
+.shelf-placeholder {
   border: 1px solid var(--theme-border, #eceef4);
   border-radius: 9px;
+}
+
+.shelf {
   padding: 17px;
   cursor: pointer;
 }
 
-.shelf:hover {
+.shelf:hover:not(:disabled) {
   box-shadow: 0 8px 24px #5961a11a;
+}
+
+.shelf-add-card,
+.shelf-placeholder {
+  min-height: 144px;
+  border-style: dashed;
+}
+
+.shelf-add-card {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: inherit;
+}
+
+.shelf-placeholder {
+  opacity: .55;
+  pointer-events: none;
+}
+
+.shelf-placeholder[data-desktop="false"] {
+  display: none;
+}
+
+.shelf-add-card:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.shelf-add-card:focus-visible {
+  outline: 2px solid var(--brand-focus);
+  outline-offset: -4px;
+}
+
+.shelf-add-card .app-icon {
+  width: 36px;
+  height: 36px;
 }
 
 .shelf-card-heading {
@@ -440,6 +480,14 @@ td {
   .shelves {
     grid-template-columns: repeat(2,1fr);
   }
+
+  .shelf-placeholder[data-tablet="true"] {
+    display: block;
+  }
+
+  .shelf-placeholder[data-tablet="false"] {
+    display: none;
+  }
 }
 
 @media (max-width: 700px) {
@@ -471,6 +519,10 @@ td {
 
   .shelves {
     grid-template-columns: 1fr;
+  }
+
+  .shelf-placeholder[data-tablet] {
+    display: none;
   }
 }
 
@@ -1293,16 +1345,33 @@ td {
   }
 
   .app[data-sidebar-collapsed="true"] {
-    --app-sidebar-width: 68px;
+    --app-sidebar-width: 0px;
+  }
+
+  .app[data-sidebar-collapsed="true"] .side {
+    padding: 0;
+    border: 0;
+    background: none;
+    overflow: visible;
   }
 
   .app[data-sidebar-collapsed="true"] .sidebar-user {
-    justify-content: center;
-    padding: 0 0 14px;
+    display: contents;
   }
 
   .app[data-sidebar-collapsed="true"] :is(.sidebar-user > div, .sidebar-navigation, .sidebar-footer) {
     display: none;
+  }
+
+  .app[data-sidebar-collapsed="true"] .sidebar-toggle {
+    position: fixed;
+    inset-block-start: calc(var(--app-header-height) + 20px);
+    inset-inline-start: 16px;
+    z-index: 5;
+  }
+
+  .app[data-sidebar-collapsed="true"] > main {
+    padding-inline-start: 64px;
   }
 
   .app .connection-error,

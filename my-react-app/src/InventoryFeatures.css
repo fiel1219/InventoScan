@@ -178,23 +178,6 @@ button:disabled {
   }
 }
 
-.shelf-page-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.cardhead .shelf-add-button {
-  background: var(--brand-primary);
-  color: var(--brand-primary-text);
-  border: 0;
-  border-radius: 7px;
-  padding: 10px 15px;
-  font-size: var(--desktop-text-body, 12px);
-  font-weight: 600;
-}
-
 .shelf-empty-state p {
   margin-top: 0;
 }

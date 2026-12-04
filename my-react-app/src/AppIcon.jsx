@@ -24,6 +24,7 @@ const icons = {
     <path d="M12 16v4m-4 0h8M3 13h18" />
   </>,
   consumables: <path d="M4 8h7v12H4zM13 5h7v15h-7zM4 8l1.5-3h4L11 8m2-3 1.5-2h4L20 5M6 12h3m6-3h3m-3 3h3" />,
+  plus: <path d="M12 5v14M5 12h14" />,
 }
 
 export default function AppIcon({ name }) {
