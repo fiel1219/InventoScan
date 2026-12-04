@@ -286,7 +286,7 @@ function transactionItemLocation(record) {
   return [shelf, unitLabel].filter(Boolean).join(' ')
 }
 
-function TransactionDetails({ record, onClose }) {
+function TransactionDetails({ record, onClose, title = 'Transaction details', actions }) {
   const details = [
     ['Reference', record.reference],
     ['Status', record.returned_at ? 'Returned' : 'Borrowed'],
@@ -301,7 +301,7 @@ function TransactionDetails({ record, onClose }) {
     ['Return condition', record.return_condition?.replaceAll('_', ' ')],
   ]
 
-  return <DetailsDialog title="Transaction details" onClose={onClose}>
+  return <DetailsDialog title={title} onClose={onClose} actions={actions}>
     <dl>
       {details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}
       <div className="details-dialog-notes"><dt>Notes</dt><dd>{record.comment || '—'}</dd></div>
@@ -324,13 +324,16 @@ function TransactionHistory({ rows, loading, error }) {
       </div></div>
       {error && <div className="connection-error">{error}</div>}
       {!loading && !error && !filteredRows.length && <div className="empty">No transactions match this filter.</div>}
-      {filteredRows.length > 0 && <TableScroll className="history-table-scroll" label="Transaction records">
-        <table><thead><tr><th>BORROWER</th><th>ITEM</th><th>BORROWED</th><th>EXPECTED RETURN</th><th>BORROWED BY</th><th>STATUS</th><th>DETAILS</th></tr></thead>
+      {filteredRows.length > 0 && <TableScroll className="history-table-scroll mobile-summary-table" label="Transaction records">
+        <table><thead><tr><th>BORROWER</th><th>ITEM</th><th className="desktop-table-column">BORROWED</th>
+          <th className="desktop-table-column">EXPECTED RETURN</th><th className="desktop-table-column">BORROWED BY</th>
+          <th className="desktop-table-column">STATUS</th><th>DETAILS</th></tr></thead>
           <tbody>{filteredRows.map(record => <tr key={record.id}>
             <td>{record.borrowers?.name || '—'}</td>
             <td>{record.checkout_item_name && <><b>{record.checkout_item_name}</b><br/></>}{transactionItemLocation(record) || '—'}</td>
-            <td>{new Date(record.borrowed_at).toLocaleDateString()}</td><td>{record.expected_return_at}</td><td>{record.borrowed_by || '—'}</td>
-            <td><Badge tone={record.returned_at ? 'neutral' : ''}>{record.returned_at ? 'Returned' : 'Borrowed'}</Badge></td>
+            <td className="desktop-table-column">{new Date(record.borrowed_at).toLocaleDateString()}</td>
+            <td className="desktop-table-column">{record.expected_return_at}</td><td className="desktop-table-column">{record.borrowed_by || '—'}</td>
+            <td className="desktop-table-column"><Badge tone={record.returned_at ? 'neutral' : ''}>{record.returned_at ? 'Returned' : 'Borrowed'}</Badge></td>
             <td><button type="button" className="secondary" aria-haspopup="dialog" aria-label={record.borrowers?.name ? `Details for ${record.borrowers.name}` : 'Transaction details'} onClick={() => setDetails(record)}>Details</button></td>
           </tr>)}</tbody>
         </table>
@@ -344,6 +347,7 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], labora
   const [returnBusy, setReturnBusy] = useState(false), [approvingId,setApprovingId] = useState(null)
   const [returnSearch, setReturnSearch] = useState('')
   const [rows, setRows] = useState([]), [loading, setLoading] = useState(true), [error, setError] = useState('')
+  const [selectedRowId, setSelectedRowId] = useState(null)
   const [returning, setReturning] = useState(null), [returnCondition, setReturnCondition] = useState('good')
   const [returnShelfId, setReturnShelfId] = useState(''), [returnReason, setReturnReason] = useState('')
   const [physicalReturn, setPhysicalReturn] = useState(false), [returnNotice, setReturnNotice] = useState('')
@@ -356,6 +360,7 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], labora
     return ()=>{active=false}
   }, [page,laboratoryId])
   const isReturns = page === 'Returns', isHistory = page === 'Transaction History', isApprovals = page === 'Admin Approvals'
+  const rowDetails = rows.find(row => row.id === selectedRowId)
   const activeReturns = rows.filter(r => !r.returned_at)
   const search = returnSearch.trim().toLowerCase()
   const matchingReturns = search ? activeReturns.filter(record => [
@@ -428,8 +433,22 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], labora
       const {error:failure}=await supabase.rpc('inventory_approve_account',{p_approval_id:row.id,p_role:requestedRole})
       if(failure)throw failure
       setRows(previous=>previous.filter(item=>item.id!==row.id))
+      setSelectedRowId(id => id === row.id ? null : id)
     }catch(failure){setError(failure.code==='PGRST202'?'Account approvals need the security update. Please contact your System Admin.':failure.message)}
     finally{setApprovingId(null)}
+  }
+  function approvalRoleSelect(row) {
+    return <select aria-label={`Role for ${row.full_name}`} disabled={Boolean(approvingId)} value={row.requested_role || 'Operator'}
+      onChange={event => {
+        const requestedRole = event.target.value
+        setRows(previous => previous.map(record => record.id === row.id ? { ...record, requested_role: requestedRole } : record))
+      }}>
+      <option value="Admin">System Admin</option><option value="Operator">Laboratory member</option>
+    </select>
+  }
+  function approveButton(row) {
+    return <button type="button" className="primary" disabled={Boolean(approvingId)}
+      onClick={() => approve(row, row.requested_role || 'Operator')}>{approvingId === row.id ? 'Approving…' : 'Approve'}</button>
   }
   if (isHistory) return <TransactionHistory rows={rows} loading={loading} error={error} />
   if (isReturns) return <>
@@ -445,40 +464,70 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], labora
       {returnStatusWarning}
       {!loading && !error && !activeReturns.length && <div className="empty">No active loan records are waiting for return.</div>}
       {activeReturns.length > 0 && !matchingReturns.length && <p className="empty" role="status">No active loans match your search.</p>}
-      {matchingReturns.length > 0 && <TableScroll label="Borrowed equipment">
+      {matchingReturns.length > 0 && <TableScroll className="mobile-summary-table" label="Borrowed equipment">
         <table>
-          <thead><tr><th>REFERENCE</th><th>BORROWER</th><th>ITEM</th><th>BORROWED</th><th>EXPECTED RETURN</th><th>ACTION</th></tr></thead>
+          <thead><tr><th className="desktop-table-column">REFERENCE</th><th>BORROWER</th><th>ITEM</th>
+            <th className="desktop-table-column">BORROWED</th><th className="desktop-table-column">EXPECTED RETURN</th>
+            <th className="desktop-table-column">ACTION</th><th className="mobile-table-column">DETAILS</th></tr></thead>
           <tbody>{matchingReturns.map(r => <tr key={r.id}>
-            <td><b>{r.reference}</b></td><td>{r.borrowers?.name || '—'}</td>
-            <td>{transactionItemLocation(r) || '—'}</td>
-            <td>{new Date(r.borrowed_at).toLocaleDateString()}</td><td>{r.expected_return_at}</td>
-            <td><button className="primary" onClick={() => returnItem({ loan: r })}>Mark returned</button></td>
+            <td className="desktop-table-column"><b>{r.reference}</b></td><td>{r.borrowers?.name || '—'}</td>
+            <td>{r.checkout_item_name && <b className="mobile-table-item-name">{r.checkout_item_name}</b>}{transactionItemLocation(r) || '—'}</td>
+            <td className="desktop-table-column">{new Date(r.borrowed_at).toLocaleDateString()}</td>
+            <td className="desktop-table-column">{r.expected_return_at}</td>
+            <td className="desktop-table-column"><button type="button" className="primary" onClick={() => returnItem({ loan: r })}>Mark returned</button></td>
+            <td className="mobile-table-column"><button type="button" className="secondary" aria-haspopup="dialog"
+              aria-label={`Return details for ${r.borrowers?.name || r.reference}`} onClick={() => setSelectedRowId(r.id)}>Details</button></td>
           </tr>)}</tbody>
         </table>
       </TableScroll>}
     </section>
+    {rowDetails && <TransactionDetails record={rowDetails} title="Return details"
+      actions={<button type="submit" value="return" className="primary">Mark returned</button>}
+      onClose={action => {
+        setSelectedRowId(null)
+        if (action === 'return') returnItem({ loan: rowDetails })
+      }}/>}
     {returnModal}
   </>
-  if (isApprovals) return <section className="card page table-page admin-approvals">
+  if (isApprovals) return <><section className="card page table-page admin-approvals">
     <div className="cardhead">
       <div><h2>Admin Approvals</h2><p>Choose a system role before approving each account</p></div>
       <Badge>{rows.length} {rows.length === 1 ? 'request' : 'requests'}</Badge>
     </div>
     {loading && <p role="status">Loading requests…</p>}
     {error && <div className="connection-error">{error}</div>}
-    <TableScroll label="Account approval requests">
-      <table><thead><tr><th>NAME</th><th>EMAIL</th><th>ASSIGN ROLE</th><th>STATUS</th><th>ACTION</th></tr></thead>
+    <TableScroll className="mobile-summary-table" label="Account approval requests">
+      <table><thead><tr><th>NAME</th><th>EMAIL</th><th className="desktop-table-column">ASSIGN ROLE</th>
+        <th className="desktop-table-column">STATUS</th><th className="desktop-table-column">ACTION</th>
+        <th className="mobile-table-column">DETAILS</th></tr></thead>
         <tbody>
-          {!loading && !error && !rows.length && <tr><td colSpan={5} className="table-empty">No pending account requests.</td></tr>}
+          {!loading && !error && !rows.length && <tr>
+            <td colSpan={5} className="table-empty desktop-table-column">No pending account requests.</td>
+            <td colSpan={3} className="table-empty mobile-table-column">No pending account requests.</td>
+          </tr>}
           {rows.map(r => <tr key={r.id}>
             <td><b>{r.full_name}</b></td><td>{r.email}</td>
-            <td>{r.status === 'pending' ? <select aria-label={`Role for ${r.full_name}`} disabled={Boolean(approvingId)} value={r.requested_role || 'Operator'} onChange={event => setRows(rows.map(row => row.id === r.id ? { ...row, requested_role: event.target.value } : row))}><option value="Admin">System Admin</option><option value="Operator">Laboratory member</option></select> : r.requested_role}</td>
-            <td><Badge tone={r.status === 'pending' ? '' : 'neutral'}>{r.status}</Badge></td>
-            <td>{r.status === 'pending' && <button className="primary" disabled={Boolean(approvingId)} onClick={() => approve(r, r.requested_role || 'Operator')}>{approvingId === r.id ? 'Approving…' : 'Approve'}</button>}</td>
+            <td className="desktop-table-column">{r.status === 'pending' ? approvalRoleSelect(r) : r.requested_role}</td>
+            <td className="desktop-table-column"><Badge tone={r.status === 'pending' ? '' : 'neutral'}>{r.status}</Badge></td>
+            <td className="desktop-table-column">{r.status === 'pending' && approveButton(r)}</td>
+            <td className="mobile-table-column"><button type="button" className="secondary" aria-haspopup="dialog"
+              aria-label={`Approval details for ${r.full_name}`} onClick={() => setSelectedRowId(r.id)}>Details</button></td>
           </tr>)}
         </tbody>
       </table>
     </TableScroll>
   </section>
+    {rowDetails && <DetailsDialog title="Account request details" onClose={() => setSelectedRowId(null)}
+      actions={rowDetails.status === 'pending' && approveButton(rowDetails)}>
+      <dl>
+        <div><dt>Name</dt><dd>{rowDetails.full_name}</dd></div>
+        <div><dt>Email</dt><dd>{rowDetails.email}</dd></div>
+        <div><dt>Status</dt><dd>{rowDetails.status}</dd></div>
+        <div><dt>{rowDetails.status === 'pending' ? 'Assign role' : 'System role'}</dt>
+          <dd>{rowDetails.status === 'pending' ? approvalRoleSelect(rowDetails) : rowDetails.requested_role}</dd></div>
+      </dl>
+      {error && <p role="alert" className="connection-error">{error}</p>}
+    </DetailsDialog>}
+  </>
   return null
 }

@@ -105,6 +105,57 @@
   border-radius: 8px;
 }
 
+.table-scroll :is(.mobile-table-column, .mobile-table-item-name) {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .table-scroll.mobile-summary-table > table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .table-scroll.mobile-summary-table > table :is(th, td) {
+    padding: 10px 8px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table-scroll.mobile-summary-table :is(th, td).desktop-table-column {
+    display: none;
+  }
+
+  .table-scroll.mobile-summary-table :is(th, td).mobile-table-column {
+    display: table-cell;
+  }
+
+  .table-scroll.mobile-summary-table > table th {
+    width: auto;
+    font-size: 11px;
+  }
+
+  .table-scroll.mobile-summary-table > table th:last-child {
+    width: 78px;
+  }
+
+  .table-scroll.mobile-summary-table td {
+    font-size: 13px;
+  }
+
+  .table-scroll.mobile-summary-table td:last-child > button {
+    max-width: 100%;
+    min-height: 40px;
+    padding: 6px 7px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table-scroll.mobile-summary-table .mobile-table-item-name {
+    display: block;
+  }
+}
+
 @media (max-height: 500px) {
   .app>main.table-layout {
     padding-top: 6px;

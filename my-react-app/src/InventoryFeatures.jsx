@@ -65,16 +65,17 @@ function ItemList({ kind, title, rows, search, onDetails }) {
 
   return <section className="item-list-section" aria-label={title}>
     <h3>{title} <span>{rows.length}</span></h3>
-    {rows.length ? <TableScroll className="inventory-table" label={`${title} inventory`} visibleRows={consumable ? undefined : 5}>
+    {rows.length ? <TableScroll className="inventory-table mobile-summary-table" label={`${title} inventory`} visibleRows={consumable ? undefined : 5}>
       <table>
-        <thead><tr><th>Reference</th><th>Item name</th><th>{consumable ? 'Quantity' : 'Status'}</th><th>Details</th></tr></thead>
+        <thead><tr><th className={consumable ? 'desktop-table-column' : undefined}>Reference</th><th>Item name</th>
+          <th className={consumable ? undefined : 'desktop-table-column'}>{consumable ? 'Quantity' : 'Status'}</th><th>Details</th></tr></thead>
         <tbody>{rows.map(({ shelf, item }) => {
           const reference = itemLabel(consumable ? item.units[0] : item, shelf)
           const name = consumable ? item.name : itemName(item, shelf)
           const key = consumable ? item.key : item.id
           return <tr key={`${shelf.id}:${key}`}>
-            <td>{reference}</td><td><b>{name}</b></td>
-            <td>{consumable ? item.quantity : item.status.replaceAll('_', ' ')}</td>
+            <td className={consumable ? 'desktop-table-column' : undefined}>{reference}</td><td><b>{name}</b></td>
+            <td className={consumable ? undefined : 'desktop-table-column'}>{consumable ? item.quantity : item.status.replaceAll('_', ' ')}</td>
             <td><button type="button" className="secondary inventory-details-trigger" aria-haspopup="dialog" aria-label={`Details for ${name} · ${reference}`} onClick={() => onDetails({ kind, shelfId: shelf.id, key })}>Details</button></td>
           </tr>
         })}</tbody>
@@ -246,10 +247,69 @@ export function ItemManagement({ shelves, onChange, canManage = false }) {
   </>
 }
 
+const summaryColumns = [
+  ['code', 'Code'],
+  ['name', 'Name'],
+  ['item_type', 'Item type'],
+  ['category', 'Category'],
+  ['total', 'Total'],
+  ['available', 'Available'],
+  ['borrowed', 'Borrowed'],
+]
+
+const summaryDetails = [
+  ...summaryColumns,
+  ['damaged', 'Damaged'],
+  ['maintenance', 'Maintenance'],
+  ['missing', 'Missing / not found'],
+  ['threshold', 'Threshold'],
+  ['low_stock', 'Low stock'],
+]
+
 export function Reports({ shelves }) {
   const [query, setQuery] = useState(''), [onlyLow, setOnlyLow] = useState(false)
+  const [details, setDetails] = useState(null)
   const summary = inventorySummary(shelves).filter(row => `${row.code} ${row.name} ${row.item_type}`.toLowerCase().includes(query.toLowerCase()) && (!onlyLow || row.low_stock === 'Yes'))
-  const fields = ['code','name','item_type','category','total','available','borrowed','damaged','maintenance','missing','threshold','low_stock']
-  const headers = ['Code','Name','Item type','Category','Total','Available','Borrowed','Damaged','Maintenance','Missing / not found','Threshold','Low stock']
-  return <section className="card inventory-feature table-page"><div className="cardhead"><div><h2>Inventory summary</h2><p>Current active inventory. Damaged and maintenance counts may overlap.</p></div><button className="primary" onClick={() => downloadCsv('inventoscan-inventory.csv',headers,summary.map(row => fields.map(field => row[field])))}>Export summary CSV</button></div><div className="inventory-filters"><label>Search<input value={query} onChange={event => setQuery(event.target.value)} placeholder="Shelf or item type"/></label><label className="inventory-checkbox"><input type="checkbox" checked={onlyLow} onChange={event => setOnlyLow(event.target.checked)}/>Low stock only</label></div><TableScroll className="inventory-table inventory-summary-table" label="Inventory summary"><table><thead><tr>{headers.map(header => <th key={header}>{header}</th>)}</tr></thead><tbody>{summary.map(row => <tr key={`${row.code}:${row.inventory_kind}:${row.item_type}`}>{fields.map(field => <td key={field}>{row[field]}</td>)}</tr>)}</tbody></table></TableScroll>{!summary.length && <p className="empty">No inventory matches these filters.</p>}</section>
+
+  function exportSummary() {
+    downloadCsv('inventoscan-inventory.csv', summaryDetails.map(([, label]) => label),
+      summary.map(row => summaryDetails.map(([field]) => row[field])))
+  }
+
+  return <><section className="card inventory-feature table-page">
+    <div className="cardhead">
+      <div><h2>Inventory summary</h2><p>Current active inventory.</p></div>
+      <button type="button" className="primary" onClick={exportSummary}>Export summary CSV</button>
+    </div>
+    <div className="inventory-filters">
+      <label>Search<input value={query} onChange={event => setQuery(event.target.value)} placeholder="Shelf or item type"/></label>
+      <label className="inventory-checkbox"><input type="checkbox" checked={onlyLow} onChange={event => setOnlyLow(event.target.checked)}/>Low stock only</label>
+    </div>
+    <TableScroll className="inventory-table inventory-summary-table mobile-summary-table" label="Inventory summary">
+      <table role="table">
+        <thead role="rowgroup"><tr role="row">
+          {summaryColumns.map(([field, label]) => <th key={field} scope="col" role="columnheader"
+            className={field === 'code' || field === 'item_type' ? undefined : 'desktop-table-column'}>{label}</th>)}
+          <th scope="col" role="columnheader">Details</th>
+        </tr></thead>
+        <tbody role="rowgroup">
+          {summary.map(row => <tr key={`${row.code}:${row.inventory_kind}:${row.item_type}`} role="row">
+            {summaryColumns.map(([field, label]) => <td key={field} role="cell"
+              className={field === 'code' || field === 'item_type' ? undefined : 'desktop-table-column'}>
+              <span className="summary-cell-label" aria-hidden="true">{label}</span>
+              {row[field] === '' ? '—' : row[field]}
+            </td>)}
+            <td role="cell"><button type="button" className="secondary inventory-details-trigger" aria-haspopup="dialog"
+              aria-label={`Details for ${row.item_type || row.name} · ${row.code}`} onClick={() => setDetails(row)}>Details</button></td>
+          </tr>)}
+        </tbody>
+      </table>
+    </TableScroll>
+    {!summary.length && <p className="empty">No inventory matches these filters.</p>}
+  </section>
+    {details && <DetailsDialog title="Inventory details" onClose={() => setDetails(null)}>
+      <dl>{summaryDetails.map(([field, label]) => <div key={field}><dt>{label}</dt><dd>{details[field] === '' ? '—' : details[field]}</dd></div>)}</dl>
+      <p className="summary-details-note">Damaged and maintenance counts may overlap.</p>
+    </DetailsDialog>}
+  </>
 }
