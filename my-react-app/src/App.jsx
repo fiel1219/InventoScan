@@ -3,6 +3,7 @@ import './App.css'
 import './Theme.css'
 import AppIcon from './AppIcon'
 import BrandLogo from './BrandLogo'
+import DetailsDialog from './DetailsDialog'
 import TableScroll from './TableScroll'
 import { fetchShelves, fetchLaboratories, fetchTransactions, fetchApprovals, isSupabaseConfigured, supabase } from './lib/supabase'
 import { InventoryLabels, InventoryScanner } from './InventoryQR'
@@ -279,10 +280,72 @@ function MainBrand({ children, theme, onToggleTheme }) {
   </div>
 }
 
+function transactionItemLocation(record) {
+  const shelf = record.checkout_shelf_code || record.inventory_units?.shelves?.code
+  const unit = record.checkout_unit_number ?? record.inventory_units?.unit_number
+  const unitLabel = unit == null ? '' : `#${String(unit).padStart(3, '0')}`
+  return [shelf, unitLabel].filter(Boolean).join(' ')
+}
+
+function TransactionDetails({ record, onClose }) {
+  const details = [
+    ['Reference', record.reference],
+    ['Status', record.returned_at ? 'Returned' : 'Borrowed'],
+    ['Borrower', record.borrowers?.name],
+    ['Item', record.checkout_item_name || record.inventory_units?.shelves?.item_type],
+    ['Shelf / unit', transactionItemLocation(record)],
+    ['Borrowed', record.borrowed_at && new Date(record.borrowed_at).toLocaleString()],
+    ['Expected return', record.expected_return_at],
+    ['Returned', record.returned_at && new Date(record.returned_at).toLocaleString()],
+    ['Borrowed by', record.borrowed_by],
+    ['Returned by', record.returned_by],
+    ['Return condition', record.return_condition?.replaceAll('_', ' ')],
+  ]
+
+  return <DetailsDialog title="Transaction details" onClose={onClose}>
+    <dl>
+      {details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}
+      <div className="details-dialog-notes"><dt>Notes</dt><dd>{record.comment || '—'}</dd></div>
+    </dl>
+  </DetailsDialog>
+}
+
+function TransactionHistory({ rows, loading, error }) {
+  const [filter, setFilter] = useState('all')
+  const [details, setDetails] = useState(null)
+  const filteredRows = rows.filter(row => filter === 'all' || (filter === 'returned' ? Boolean(row.returned_at) : !row.returned_at))
+
+  return <>
+    <section className="card page transaction-history table-page">
+      <div className="cardhead"><div><h2>Transaction History</h2><p>All checkout and return records.</p></div><div className="history-controls">
+        <div className="history-filter-buttons" role="group" aria-label="Filter transaction history">
+          {[['all', 'All'], ['borrowed', 'Borrow'], ['returned', 'Return']].map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+        </div>
+        <Badge>{filteredRows.length} {filteredRows.length === 1 ? 'record' : 'records'}</Badge>
+      </div></div>
+      {error && <div className="connection-error">{error}</div>}
+      {!loading && !error && !filteredRows.length && <div className="empty">No transactions match this filter.</div>}
+      {filteredRows.length > 0 && <TableScroll className="history-table-scroll" label="Transaction records">
+        <table><thead><tr><th>BORROWER</th><th>ITEM</th><th>BORROWED</th><th>EXPECTED RETURN</th><th>BORROWED BY</th><th>RETURNED BY</th><th>STATUS</th></tr></thead>
+          <tbody>{filteredRows.map(record => <tr key={record.id}>
+            <td><div className="transaction-borrower">
+              <span>{record.borrowers?.name || '—'}</span>
+              <button type="button" className="secondary" aria-haspopup="dialog" aria-label={record.borrowers?.name ? `Details for ${record.borrowers.name}` : 'Transaction details'} onClick={() => setDetails(record)}>Details</button>
+            </div></td>
+            <td>{record.checkout_item_name && <><b>{record.checkout_item_name}</b><br/></>}{transactionItemLocation(record) || '—'}</td>
+            <td>{new Date(record.borrowed_at).toLocaleDateString()}</td><td>{record.expected_return_at}</td><td>{record.borrowed_by || '—'}</td><td>{record.returned_by || '—'}</td>
+            <td><Badge tone={record.returned_at ? 'neutral' : ''}>{record.returned_at ? 'Returned' : 'Borrowed'}</Badge></td>
+          </tr>)}</tbody>
+        </table>
+      </TableScroll>}
+    </section>
+    {details && <TransactionDetails record={details} onClose={() => setDetails(null)} />}
+  </>
+}
+
 function DatabaseTable({ page, onChange, migrationRequired, shelves = [], onOpenShelf, laboratoryId }) {
   const [returnBusy, setReturnBusy] = useState(false), [approvingId,setApprovingId] = useState(null)
   const [rows, setRows] = useState([]), [loading, setLoading] = useState(true), [error, setError] = useState('')
-  const [transactionFilter, setTransactionFilter] = useState('all')
   const [returning, setReturning] = useState(null), [returnCondition, setReturnCondition] = useState('good')
   useEffect(() => {
     let active = true
@@ -320,27 +383,7 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], onOpen
     }catch(failure){setError(failure.code==='PGRST202'?'Account approvals need the security update. Please contact your System Admin.':failure.message)}
     finally{setApprovingId(null)}
   }
-  if (isHistory) {
-    const filteredTransactions = rows.filter(r => transactionFilter === 'all' || (transactionFilter === 'returned' ? Boolean(r.returned_at) : !r.returned_at))
-    return <section className="card page transaction-history table-page">
-      <div className="cardhead"><div><h2>Transaction History</h2><p>All checkout and return records.</p></div><div className="history-controls">
-        <div className="history-filter-buttons" role="group" aria-label="Filter transaction history">{[['all','All'],['borrowed','Borrow'],['returned','Return']].map(([value,label]) => <button key={value} type="button" aria-pressed={transactionFilter === value} onClick={() => setTransactionFilter(value)}>{label}</button>)}</div>
-        <Badge>{filteredTransactions.length} {filteredTransactions.length === 1 ? 'record' : 'records'}</Badge>
-      </div></div>
-      {error && <div className="connection-error">{error}</div>}
-      {!loading && !error && !filteredTransactions.length && <div className="empty">No transactions match this filter.</div>}
-      {filteredTransactions.length > 0 && <TableScroll className="history-table-scroll" label="Transaction records">
-        <table><thead><tr><th>REFERENCE</th><th>BORROWER</th><th>ITEM</th><th>BORROWED</th><th>EXPECTED RETURN</th><th>BORROWED BY</th><th>RETURNED BY</th><th>STATUS</th></tr></thead>
-          <tbody>{filteredTransactions.map(r => <tr key={r.id}>
-            <td><b>{r.reference}</b></td><td>{r.borrowers?.name || '—'}</td>
-            <td>{r.checkout_item_name && <><b>{r.checkout_item_name}</b><br/></>}{r.checkout_shelf_code || r.inventory_units?.shelves?.code || '—'} #{String(r.checkout_unit_number ?? r.inventory_units?.unit_number ?? '').padStart(3,'0')}</td>
-            <td>{new Date(r.borrowed_at).toLocaleDateString()}</td><td>{r.expected_return_at}</td><td>{r.borrowed_by || '—'}</td><td>{r.returned_by || '—'}</td>
-            <td><Badge tone={r.returned_at ? 'neutral' : ''}>{r.returned_at ? 'Returned' : 'Borrowed'}</Badge></td>
-          </tr>)}</tbody>
-        </table>
-      </TableScroll>}
-    </section>
-  }
+  if (isHistory) return <TransactionHistory rows={rows} loading={loading} error={error} />
   if (isReturns) return <>
     <section className="card page table-page">
       <div className="cardhead"><div><h2>Returns</h2><p>Process borrowed items returned to the laboratory.</p></div><Badge>{activeReturns.length} active</Badge></div>

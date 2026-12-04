@@ -1045,6 +1045,86 @@ td {
   outline-offset: 2px;
 }
 
+.history-table-scroll > table {
+  min-width: 900px;
+}
+
+.transaction-borrower {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.transaction-borrower button {
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+
+.details-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(85dvh, 680px);
+  padding: 24px;
+  border: 1px solid var(--theme-border, #e9ebf2);
+  border-radius: 14px;
+  background: var(--theme-surface, #fff);
+  color: var(--theme-text, #20382a);
+  box-shadow: 0 16px 45px #121e1880;
+  overflow-y: auto;
+}
+
+.details-dialog::backdrop {
+  background: #101c168c;
+}
+
+.details-dialog h2 {
+  color: var(--brand-heading);
+}
+
+.details-dialog dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  margin: 18px 0 0;
+}
+
+.details-dialog dt {
+  color: var(--theme-muted, #5b7062);
+  font-size: var(--desktop-text-small, 12px);
+  font-weight: 600;
+}
+
+.details-dialog dd {
+  margin: 4px 0 0;
+  font-size: var(--desktop-text-body, 14px);
+  overflow-wrap: anywhere;
+}
+
+.details-dialog-notes {
+  grid-column: 1 / -1;
+}
+
+.details-dialog-notes dd {
+  white-space: pre-wrap;
+}
+
+.details-dialog form {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+@media (max-width: 480px) {
+  .details-dialog {
+    padding: 18px;
+  }
+
+  .details-dialog dl {
+    grid-template-columns: 1fr;
+  }
+}
+
 .sidebar-section+.sidebar-section {
   margin-top: 20px;
 }

@@ -3,6 +3,7 @@ import { supabase } from './lib/supabase'
 import { activeUnits, recordQuantity, itemLabel, itemName, shelfItems, inventorySummary, downloadCsv } from './lib/inventory'
 import { isConsumableUnit } from './lib/inventoryQR'
 import './InventoryFeatures.css'
+import DetailsDialog from './DetailsDialog'
 import TableScroll from './TableScroll'
 
 function Message({ error, success }) {
@@ -57,8 +58,70 @@ export function AddShelfDialog({ onClose, onSaved, laboratoryId }) {
   </div></div>
 }
 
+function ItemList({ kind, title, rows, search, onDetails }) {
+  const consumable = kind === 'consumable'
+  const kindLabel = title.toLowerCase()
+
+  return <section className="item-list-section" aria-label={title}>
+    <h3>{title} <span>{rows.length}</span></h3>
+    {rows.length ? <TableScroll className="inventory-table" label={`${title} inventory`}>
+      <table>
+        <thead><tr><th>Reference</th><th>Item name</th><th>{consumable ? 'Quantity' : 'Status'}</th><th>Details</th></tr></thead>
+        <tbody>{rows.map(({ shelf, item }) => {
+          const reference = itemLabel(consumable ? item.units[0] : item, shelf)
+          const name = consumable ? item.name : itemName(item, shelf)
+          const key = consumable ? item.key : item.id
+          return <tr key={`${shelf.id}:${key}`}>
+            <td>{reference}</td><td><b>{name}</b></td>
+            <td>{consumable ? item.quantity : item.status.replaceAll('_', ' ')}</td>
+            <td><button type="button" className="secondary inventory-details-trigger" aria-haspopup="dialog" aria-label={`Details for ${name} · ${reference}`} onClick={() => onDetails({ kind, shelfId: shelf.id, key })}>Details</button></td>
+          </tr>
+        })}</tbody>
+      </table>
+    </TableScroll> : <p className="item-list-empty">{search ? `No ${kindLabel} ${consumable ? 'match' : 'matches'} your search.` : `No ${kindLabel} yet.`}</p>}
+  </section>
+}
+
+function InventoryItemDetails({ shelf, item, consumable, canManage, busy, onClose, onEdit, onUnitQR }) {
+  const units = consumable ? item.units : [item]
+  const qrUnit = units[0]
+  const editableUnit = units.find(unit => unit.status !== 'borrowed')
+  const description = [...new Set(units.map(unit => unit.description).filter(Boolean))].join('\n')
+  const fields = [
+    ['Reference', itemLabel(qrUnit, shelf)],
+    ['Item name', consumable ? item.name : itemName(item, shelf)],
+    ['Shelf', [shelf.name, shelf.code].filter(Boolean).join(' · ')],
+    ...(consumable ? [['Quantity', item.quantity], ['Available', item.available]] : [['Status', item.status.replaceAll('_', ' ')], ['Condition', item.condition]]),
+  ]
+
+  function close(action) {
+    onClose()
+    if (action === 'edit' && canManage && !busy && editableUnit) onEdit(shelf, editableUnit, consumable ? item.key : undefined)
+    if (action === 'qr' && !busy) onUnitQR(shelf, qrUnit)
+  }
+
+  return <DetailsDialog title={consumable ? 'Consumable details' : 'Equipment details'} onClose={close} actions={<>
+    {canManage && <button type="submit" value="edit" className="secondary" disabled={busy || !editableUnit} title={!consumable && !editableUnit ? 'Return this equipment before editing it' : undefined}>Edit item</button>}
+    <button type="submit" value="qr" className="secondary" disabled={busy}>View QR</button>
+  </>}>
+    <dl>
+      {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd></div>)}
+      <div className="details-dialog-notes"><dt>Description</dt><dd>{description || '—'}</dd></div>
+      {!consumable && <div className="details-dialog-notes"><dt>Comment</dt><dd>{item.comment || '—'}</dd></div>}
+    </dl>
+    {consumable && <section className="inventory-stock-details" aria-label="Stock records">
+      <h3>Stock records</h3>
+      <ul>{units.map(stock => <li key={stock.id}>
+        <span>Quantity: {recordQuantity(stock, shelf)} · Status: {stock.status.replaceAll('_', ' ')} · Condition: {stock.condition}</span>
+        {stock.comment && <p>{stock.comment}</p>}
+      </li>)}</ul>
+    </section>}
+  </DetailsDialog>
+}
+
 export function ItemManagement({ shelves, onChange, onUnitQR, canManage = false }) {
   const [query,setQuery] = useState('')
+  const [details, setDetails] = useState(null)
   const [unit,setUnit] = useState(null), [editing,setEditing] = useState(null)
   const [error,setError] = useState(''), [success,setSuccess] = useState(''), [busy,setBusy] = useState(false)
   const editForm = useRef(null)
@@ -70,6 +133,8 @@ export function ItemManagement({ shelves, onChange, onUnitQR, canManage = false 
   const matches = values => values.some(value => String(value || '').toLowerCase().includes(search))
   const equipment = allEquipment.filter(({shelf,item}) => matches([itemLabel(item,shelf),itemName(item,shelf),item.description]))
   const consumables = allConsumables.filter(({shelf,item}) => matches([itemLabel(item.units[0],shelf),item.name,...item.units.map(stock => stock.description)]))
+  const detailsConsumable = details?.kind === 'consumable'
+  const detailsRow = details && (detailsConsumable ? allConsumables : allEquipment).find(({ shelf, item }) => shelf.id === details.shelfId && (detailsConsumable ? item.key : item.id) === details.key)
   const editingShelf = shelves.find(shelf => shelf.id === editing?.shelfId)
   const editingGroup = editing?.groupKey && editingShelf ? shelfItems(editingShelf).find(item => item.key === editing.groupKey) : null
   function edit(shelf,item,groupKey) {
@@ -90,7 +155,7 @@ export function ItemManagement({ shelves, onChange, onUnitQR, canManage = false 
       setError(failure.code === '23505' ? 'This consumable already has stock with that status and condition. Choose a different combination.' : failure.message)
     } finally { setBusy(false) }
   }
-  return <section className="card page inventory-feature item-management">
+  return <><section className="card page inventory-feature item-management">
     <div className="cardhead"><div><h2>Equipment and Consumables</h2><p>{allEquipment.length} equipment · {allConsumables.length} consumable items</p></div></div>
     <Message error={error} success={success}/>
     <label className="inventory-search">Search items<input aria-label="Search items" value={query} onChange={event => setQuery(event.target.value)} placeholder="Name, reference, or description"/></label>
@@ -102,21 +167,13 @@ export function ItemManagement({ shelves, onChange, onUnitQR, canManage = false 
       <label>Comment<textarea aria-label="Comment" maxLength={1000} disabled={busy} value={unit.comment || ''} onChange={event => setUnit({ ...unit,comment:event.target.value })}/></label>
       <div className="inventory-buttons"><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save item'}</button><button type="button" className="secondary" disabled={busy} onClick={() => { setUnit(null);setEditing(null);setError('') }}>Cancel</button></div>
     </form>}
-    <section className="item-list-section" aria-label="Equipment"><h3>Equipment <span>{equipment.length}</span></h3>
-      {!!equipment.length && <TableScroll className="inventory-table" label="Equipment inventory"><table><thead><tr><th>Reference</th><th>Item name</th><th>Description</th><th>Status</th><th>Condition</th><th>Actions</th></tr></thead><tbody>{equipment.map(({shelf,item}) => <tr key={item.id}>
-        <td>{itemLabel(item,shelf)}</td><td><b>{itemName(item,shelf)}</b></td><td className="item-description">{item.description || '—'}</td><td>{item.status.replaceAll('_',' ')}</td><td>{item.condition}</td>
-        <td><div className="inventory-buttons">{canManage && <button type="button" className="secondary" disabled={busy || item.status === 'borrowed'} title={item.status === 'borrowed' ? 'Return this equipment before editing it' : undefined} onClick={() => edit(shelf,item)}>Edit item</button>}<button type="button" className="secondary" disabled={busy} onClick={() => onUnitQR(shelf,item)}>View QR</button></div></td>
-      </tr>)}</tbody></table></TableScroll>}
-      {!equipment.length && <p className="item-list-empty">{search ? 'No equipment matches your search.' : 'No equipment yet.'}</p>}
-    </section>
-    <section className="item-list-section" aria-label="Consumables"><h3>Consumables <span>{consumables.length}</span></h3>
-      {!!consumables.length && <TableScroll className="inventory-table" label="Consumable inventory"><table><thead><tr><th>Reference</th><th>Item name</th><th>Description</th><th>Quantity</th><th>Available</th><th>Actions</th></tr></thead><tbody>{consumables.map(({shelf,item}) => <tr key={shelf.id+':'+item.key}>
-        <td>{itemLabel(item.units[0],shelf)}</td><td><b>{item.name}</b></td><td className="item-description">{[...new Set(item.units.map(stock => stock.description).filter(Boolean))].join('\n') || '—'}</td><td>{item.quantity}</td><td>{item.available}</td>
-        <td><div className="inventory-buttons">{canManage && <button type="button" className="secondary" disabled={busy || item.units.every(stock => stock.status === 'borrowed')} onClick={() => edit(shelf,item.units.find(stock => stock.status !== 'borrowed'),item.key)}>Edit item</button>}<button type="button" className="secondary" disabled={busy} onClick={() => onUnitQR(shelf,item.units[0])}>View QR</button></div></td>
-      </tr>)}</tbody></table></TableScroll>}
-      {!consumables.length && <p className="item-list-empty">{search ? 'No consumables match your search.' : 'No consumables yet.'}</p>}
-    </section>
+    <div className="item-inventory-columns">
+      <ItemList kind="equipment" title="Equipment" rows={equipment} search={search} onDetails={setDetails} />
+      <ItemList kind="consumable" title="Consumables" rows={consumables} search={search} onDetails={setDetails} />
+    </div>
   </section>
+    {detailsRow && <InventoryItemDetails {...detailsRow} consumable={detailsConsumable} canManage={canManage} busy={busy} onClose={() => setDetails(null)} onEdit={edit} onUnitQR={onUnitQR} />}
+  </>
 }
 
 export function Reports({ shelves }) {
