@@ -17,6 +17,28 @@
   padding: 20px;
 }
 
+.inventory-qr-modal .inventory-qr-back {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--theme-border, #dce1eb);
+  border-radius: 8px;
+  background: var(--theme-surface-muted, #f6f7fb);
+  color: var(--theme-text, #20382a);
+  z-index: 1;
+}
+
+.inventory-qr-back:focus-visible {
+  outline: 2px solid var(--brand-focus);
+  outline-offset: 2px;
+}
+
+.inventory-qr-back + .inventory-qr-body {
+  padding-top: 24px;
+}
+
 .shelf-inventory-columns {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));

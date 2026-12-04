@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import AppIcon from './AppIcon'
 import { supabase } from './lib/supabase'
 import { itemLabel, itemName } from './lib/inventory'
-import { checkSubmission, countedQuantity, inspectionItems, inspectionResultText, isInspectionReviewed, loadInventoryChecks, quantityDifferenceLabel } from './lib/inventoryChecks'
+import { checkSubmission, countedQuantity, inspectionItems, inspectionResultText, isInspectionReviewed, loadInventoryChecks, loadShelfCheckStatuses, quantityDifferenceLabel } from './lib/inventoryChecks'
 import './InventoryChecks.css'
 
 function InspectionItem({ item, shelf, finding = {}, disabled, update }) {
@@ -23,22 +24,53 @@ function InspectionItem({ item, shelf, finding = {}, disabled, update }) {
   </article>
 }
 
+function SavedCheck({ check, showItems }) {
+  return <details open={showItems}>
+    <summary>
+      <b>{check.shelf_code} · {check.shelf_name}</b>
+      <span>{new Date(check.checked_at).toLocaleString()} · {check.performed_by}</span>
+      <span>{check.present_units} inspected · {check.damaged_units} damaged · {check.skipped_units || 0} skipped{check.quantity_discrepancies > 0 && ` · ${check.quantity_discrepancies} quantity ${check.quantity_discrepancies === 1 ? 'difference' : 'differences'}`}</span>
+    </summary>
+    {check.comments && <p className="check-history-notes">{check.comments}</p>}
+    {check.item_results?.length ? <ul>{check.item_results.map(item => <li key={item.unit_id}><b>{item.item_name}</b> · {item.reference} · {inspectionResultText(item)}{item.notes && <p>{item.notes}</p>}</li>)}</ul>
+      : <p>No item details were recorded for this check.</p>}
+  </details>
+}
+
 export default function InventoryChecks({ laboratoryId, shelves, onChange, registerNavigationGuard, inventoryLoading, inventoryError, setupRequired }) {
   const [shelfId, setShelfId] = useState(''), [snapshot, setSnapshot] = useState(null)
   const [findings, setFindings] = useState({}), [comments, setComments] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [success, setSuccess] = useState('')
   const [history, setHistory] = useState([]), [historyLoading, setHistoryLoading] = useState(true)
-  const [historyError, setHistoryError] = useState(''), [checkSetupRequired, setCheckSetupRequired] = useState(false)
+  const [historyError, setHistoryError] = useState(''), [historySetupRequired, setHistorySetupRequired] = useState(false)
   const [historyVersion, setHistoryVersion] = useState(0)
+  const [statusVersion, setStatusVersion] = useState(0)
+  const [shelfStatuses, setShelfStatuses] = useState(null)
+  const pageHeading = useRef(null), shelfDetails = useRef(null), selectedCard = useRef(null)
+  const shelfDetailsId = useId()
+  const hasShelves = shelves.length > 0
+  useEffect(() => {
+    if (!supabase || !hasShelves) return
+    let active = true
+    loadShelfCheckStatuses(supabase, laboratoryId).then(result => {
+      if (active) setShelfStatuses(result)
+    }).catch(failure => {
+      if (active) setShelfStatuses({ error: failure })
+    })
+    return () => { active = false }
+  }, [hasShelves, laboratoryId, statusVersion])
   useEffect(() => {
     let active = true
     if (!supabase) return
     loadInventoryChecks(supabase, laboratoryId, shelfId).then(result => {
       if (!active) return
-      setHistory(result.data || []); setHistoryError(result.error?.message || ''); setCheckSetupRequired(Boolean(result.setupRequired)); setHistoryLoading(false)
+      setHistory(result.data || []); setHistoryError(result.error?.message || ''); setHistorySetupRequired(Boolean(result.setupRequired)); setHistoryLoading(false)
     }).catch(failure => { if (active) { setHistoryError(failure.message); setHistoryLoading(false) } })
     return () => { active = false }
   }, [laboratoryId, shelfId, historyVersion])
+  useLayoutEffect(() => {
+    if (shelfId) shelfDetails.current?.focus()
+  }, [shelfId])
   const items = snapshot ? inspectionItems(snapshot) : []
   const inspectable = items.filter(item => !item.skip_reason)
   const reviewed = inspectable.filter(item => isInspectionReviewed(item, findings[item.id])).length
@@ -56,12 +88,25 @@ export default function InventoryChecks({ laboratoryId, shelves, onChange, regis
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [busy, dirty])
-  const shelfExists = shelves.some(shelf => shelf.id === shelfId)
-  function selectShelf(id) {
-    if (busy || (dirty && !window.confirm('Discard this unfinished inventory check?'))) return
-    setShelfId(id); setSnapshot(shelves.find(shelf => shelf.id === id) || null)
+  const selectedShelf = shelves.find(shelf => shelf.id === shelfId)
+  const shelfExists = Boolean(selectedShelf)
+  const checkSetupRequired = setupRequired || historySetupRequired || shelfStatuses?.setupRequired
+  const inspectionDisabled = busy || inventoryLoading || Boolean(inventoryError) || !shelfExists
+
+  function discardDraft() {
+    return !busy && (!dirty || window.confirm('Discard this unfinished inventory check?'))
+  }
+  function selectShelf(id, card) {
+    if (!discardDraft()) return
+    setShelfId(id); setSnapshot(null)
     setFindings({}); setComments(''); setError(''); setSuccess(''); setHistoryLoading(true)
-    if (id === shelfId) setHistoryVersion(value => value + 1)
+    if (id) selectedCard.current = card
+    else (selectedCard.current?.isConnected ? selectedCard.current : pageHeading.current)?.focus()
+  }
+  function startInspection() {
+    if (inspectionDisabled || !discardDraft()) return
+    setSnapshot(selectedShelf)
+    setFindings({}); setComments(''); setError(''); setSuccess('')
   }
   function update(id, field, value) {
     setFindings(previous => ({ ...previous, [id]: { ...previous[id], [field]: value } }))
@@ -69,7 +114,7 @@ export default function InventoryChecks({ laboratoryId, shelves, onChange, regis
   }
   async function save(event) {
     event.preventDefault()
-    if (busy || !snapshot || setupRequired || checkSetupRequired || historyLoading || inventoryLoading || inventoryError || !shelfExists) return
+    if (!snapshot || inspectionDisabled || checkSetupRequired || historyLoading) return
     if (!inspectable.length || reviewed !== inspectable.length) { setError('Review every equipment condition and consumable quantity before saving.'); return }
     setBusy(true); setError(''); setSuccess('')
     try {
@@ -81,42 +126,79 @@ export default function InventoryChecks({ laboratoryId, shelves, onChange, regis
       setSnapshot(null); setFindings({}); setComments('')
       setSuccess('Inventory check saved.')
       setHistoryLoading(true); setHistoryVersion(value => value + 1)
+      setShelfStatuses(null); setStatusVersion(value => value + 1)
+      shelfDetails.current?.focus()
       const refreshed = await onChange()
       if (refreshed === false) setError('Your check was saved, but inventory could not be refreshed. Reload before starting another check.')
     } catch (failure) {
       setError(failure.code === 'PGRST202' ? 'Inventory checks need a system update. Please contact your System Admin.' : failure.message)
     } finally { setBusy(false) }
   }
+  const historyContent = historyLoading ? <p role="status">Loading checks…</p>
+    : historyError ? <p role="alert" className="connection-error">{historyError} <button type="button" className="secondary" onClick={() => { setHistoryLoading(true); setHistoryVersion(value => value + 1) }}>Retry</button></p>
+    : historySetupRequired ? null
+    : !history.length ? <p>No saved checks yet.</p>
+    : history.map((check, index) => <SavedCheck key={check.id} check={check} showItems={Boolean(shelfId) && index === 0}/>)
+
   return <section className="card page inventory-checks-page">
-    <div className="cardhead"><div><h2>Inventory Checks</h2></div></div>
-    {(setupRequired || checkSetupRequired) && <p className="connection-error" role="status">Inventory checks need a system update. Ask your System Admin to complete setup before saving checks.</p>}
-    {error && <p role="alert" className="connection-error">{error}</p>}
-    {success && <p role="status" className="success-message">{success}</p>}
-    <div className="check-shelf-picker"><label>Choose shelf<select aria-label="Choose shelf" value={shelfId} disabled={busy || inventoryLoading || Boolean(inventoryError)} onChange={event => selectShelf(event.target.value)}>
-      <option value="">Select a shelf to inspect</option>{shelfId && !shelfExists && <option value={shelfId}>Shelf no longer available</option>}
-      {shelves.map(shelf => <option key={shelf.id} value={shelf.id}>{shelf.code} · {shelf.name}</option>)}
-    </select></label>{shelfId && <button type="button" className="secondary" disabled={busy || inventoryLoading || Boolean(inventoryError) || !shelfExists} onClick={() => selectShelf(shelfId)}>{snapshot ? 'Reload shelf items' : 'Start another check'}</button>}</div>
-    {!shelves.length && !inventoryLoading && !inventoryError && <p className="empty">No shelves in this laboratory yet.</p>}
-    {snapshot && <form aria-label="Shelf inventory check" onSubmit={save}>
-      <div className="check-progress"><h3>{snapshot.code} · {snapshot.name}</h3><span>{reviewed} of {inspectable.length} records reviewed</span></div>
-      {!shelfExists && <p role="alert" className="connection-error">This shelf is no longer available. Select another shelf.</p>}
-      {!items.length ? <p className="empty">This shelf has no items to check.</p> : [['equipment', 'Equipment'], ['consumable', 'Consumables']].map(([kind, title]) => {
-        const categoryItems = items.filter(item => item.inventory_kind === kind)
-        return <section className="check-category" aria-label={`${title} checks`} key={kind}>
-          <h3>{title} <span>{categoryItems.length}</span></h3>
-          <p className="check-help">{kind === 'equipment' ? 'Mark equipment Good or Damaged. Damaged equipment is placed under maintenance.' : 'Good means the physical count matches the record. For a difference, enter the actual count. Counts and differences are saved for review.'}</p>
-          {!categoryItems.length ? <p className="check-help">No {title.toLowerCase()} on this shelf.</p> : <div className="check-item-list">{categoryItems.map(item => <InspectionItem key={item.id} item={item} shelf={snapshot} finding={findings[item.id]} disabled={busy || !shelfExists} update={update}/>)}</div>}
-        </section>
+    <div className="cardhead"><div><h2 ref={pageHeading} tabIndex={-1}>Inventory Checks</h2></div></div>
+    {checkSetupRequired && <p className="connection-error" role="status">Inventory checks need a system update. Ask your System Admin to complete setup before saving checks.</p>}
+    {shelfStatuses?.error && <p role="alert" className="connection-error">Could not load shelf check statuses. <button type="button" className="secondary" onClick={() => { setShelfStatuses(null); setStatusVersion(value => value + 1) }}>Retry</button></p>}
+    {hasShelves && <div className="shelves" aria-label="Shelf check status" role="group">
+      {shelves.map(shelf => {
+        const checkedAt = shelfStatuses?.data?.get(shelf.id)
+        const status = checkedAt ? 'checked' : shelfStatuses?.data ? 'unchecked' : 'unknown'
+        const label = checkedAt ? 'Checked' : status === 'unchecked' ? 'Not checked' : shelfStatuses ? 'Status unavailable' : 'Loading status…'
+        return <button type="button" key={shelf.id} className="shelf check-shelf-card" data-status={status}
+          aria-expanded={shelfId === shelf.id} aria-controls={shelfId === shelf.id ? shelfDetailsId : undefined}
+          disabled={busy} onClick={event => selectShelf(shelfId === shelf.id ? '' : shelf.id, event.currentTarget)}>
+          <span className="shelf-card-heading"><AppIcon name="shelves"/><span className="check-shelf-status">{label}</span></span>
+          <strong>{shelf.name}</strong>
+          <span>{shelf.code}</span>
+          {checkedAt && <span className="check-shelf-date">Last checked <time dateTime={checkedAt}>{new Date(checkedAt).toLocaleDateString()}</time></span>}
+        </button>
       })}
-      {items.length > 0 && !inspectable.length && <p role="status">No items are available for inspection. Borrowed and missing items must be resolved first.</p>}
-      {inspectable.length > 0 && <><label className="check-comments">Check notes (optional)<textarea aria-label="Check notes" maxLength={1000} disabled={busy} value={comments} onChange={event => setComments(event.target.value)}/></label><div className="check-save"><span>{reviewed === inspectable.length ? 'All inspectable items reviewed.' : 'Review each equipment condition and consumable quantity.'}</span><button type="submit" className="primary" disabled={busy || inventoryLoading || Boolean(inventoryError) || setupRequired || checkSetupRequired || historyLoading || reviewed !== inspectable.length || !shelfExists}>{busy ? 'Saving…' : 'Save inventory check'}</button></div></>}
-    </form>}
-    <section className="check-history" aria-label="Recent inventory checks"><h3>{shelfId ? 'Recent checks for this shelf' : 'Recent laboratory checks'}</h3>
-      {historyLoading ? <p role="status">Loading checks…</p> : historyError ? <p role="alert" className="connection-error">{historyError} <button type="button" className="secondary" onClick={() => { setHistoryLoading(true); setHistoryVersion(value => value + 1) }}>Retry</button></p> : !history.length ? <p>No saved checks yet.</p> : <><p className="check-help">Latest 10 checks</p>{history.map(check => <details key={check.id}>
-        <summary><b>{check.shelf_code} · {check.shelf_name}</b><span>{new Date(check.checked_at).toLocaleString()} · {check.performed_by}</span><span>{check.present_units} inspected · {check.damaged_units} damaged · {check.skipped_units || 0} skipped{check.quantity_discrepancies > 0 && ` · ${check.quantity_discrepancies} quantity ${check.quantity_discrepancies === 1 ? 'difference' : 'differences'}`}</span></summary>
-        {check.comments && <p className="check-history-notes">{check.comments}</p>}
-        <ul>{(check.item_results || []).map(item => <li key={item.unit_id}><b>{item.item_name}</b> · {item.reference} · {inspectionResultText(item)}{item.notes && <p>{item.notes}</p>}</li>)}</ul>
-      </details>)}</>}
-    </section>
+    </div>}
+    {!shelves.length && !inventoryLoading && !inventoryError && <p className="empty">No shelves in this laboratory yet.</p>}
+    {shelfId && <section id={shelfDetailsId} ref={shelfDetails} className="check-shelf-details" aria-label="Selected shelf check" tabIndex={-1}>
+      <div className="check-progress">
+        <h3>{selectedShelf ? `${selectedShelf.name} · ${selectedShelf.code}` : 'Shelf no longer available'}</h3>
+        <div className="check-shelf-actions">
+          <button type="button" className="secondary" disabled={busy} onClick={() => selectShelf('')}>Back to shelves</button>
+          <button type="button" className="primary" disabled={inspectionDisabled || checkSetupRequired} onClick={startInspection}>{snapshot ? 'Reload shelf items' : history.length && !historyLoading ? 'Start another check' : 'Start inventory check'}</button>
+        </div>
+      </div>
+      {!snapshot && error && <p role="alert" className="connection-error">{error}</p>}
+      {success && <p role="status" className="success-message">{success}</p>}
+      {snapshot && <form aria-label="Shelf inventory check" onSubmit={save}>
+        <div className="check-progress"><span>{reviewed} of {inspectable.length} records reviewed</span></div>
+        {!shelfExists && <p role="alert" className="connection-error">This shelf is no longer available. Select another shelf.</p>}
+        {!items.length ? <p className="empty">This shelf has no items to check.</p> : [['equipment', 'Equipment'], ['consumable', 'Consumables']].map(([kind, title]) => {
+          const categoryItems = items.filter(item => item.inventory_kind === kind)
+          return <section className="check-category" aria-label={`${title} checks`} key={kind}>
+            <h3>{title} <span>{categoryItems.length}</span></h3>
+            <p className="check-help">{kind === 'equipment' ? 'Mark equipment Good or Damaged. Damaged equipment is placed under maintenance.' : 'Good means the physical count matches the record. For a difference, enter the actual count. Counts and differences are saved for review.'}</p>
+            {!categoryItems.length ? <p className="check-help">No {title.toLowerCase()} on this shelf.</p> : <div className="check-item-list">{categoryItems.map(item => <InspectionItem key={item.id} item={item} shelf={snapshot} finding={findings[item.id]} disabled={busy || !shelfExists} update={update}/>)}</div>}
+          </section>
+        })}
+        {items.length > 0 && !inspectable.length && <p role="status">No items are available for inspection. Borrowed and missing items must be resolved first.</p>}
+        {inspectable.length > 0 && <>
+          <label className="check-comments">Check notes (optional)<textarea aria-label="Check notes" maxLength={1000} disabled={busy} value={comments} onChange={event => setComments(event.target.value)}/></label>
+          {error && <p role="alert" className="connection-error">{error}</p>}
+          <div className="check-save">
+            <span>{reviewed === inspectable.length ? 'All inspectable items reviewed.' : 'Review each equipment condition and consumable quantity.'}</span>
+            <button type="submit" className="primary" disabled={inspectionDisabled || checkSetupRequired || historyLoading || reviewed !== inspectable.length}>{busy ? 'Saving…' : 'Save inventory check'}</button>
+          </div>
+        </>}
+      </form>}
+      <section className="check-history" aria-label="Saved checks for this shelf">
+        <h3>Saved checks</h3>
+        {historyContent}
+      </section>
+    </section>}
+    {!shelfId && <details className="check-history">
+      <summary>Recent laboratory checks</summary>
+      {historyContent}
+    </details>}
   </section>
 }

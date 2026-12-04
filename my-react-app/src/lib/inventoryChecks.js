@@ -1,6 +1,7 @@
 import { activeUnits, itemName, recordQuantity } from './inventory.js'
 import { navigationPages } from './navigationAccess.js'
 import { itemKind } from './inventoryQR.js'
+import { loadPagedRows } from './queryData.js'
 
 export function canCheckInventory(user, assignments, laboratoryId) {
   return navigationPages(user, assignments, laboratoryId).includes('Inventory Checks')
@@ -50,12 +51,35 @@ export function checkSubmission(items, findings) {
   }))
 }
 
+function checkSetupMissing(error) {
+  return ['42P01', '42703', 'PGRST204', 'PGRST205'].includes(error?.code)
+}
+
+export async function loadShelfCheckStatuses(client, laboratoryId) {
+  const { data, error } = await loadPagedRows(client, 'inventory_checks', {
+    columns: 'shelf_id_snapshot,checked_at,result',
+    filters: [['laboratory_id', laboratoryId]],
+    orders: [['checked_at', { ascending: false }], ['id']],
+  })
+  if (checkSetupMissing(error)) return { setupRequired: true }
+  if (error) return { error }
+
+  const latestByShelf = new Map()
+  for (const check of data) {
+    if (check.result !== 'pending' && check.shelf_id_snapshot && !latestByShelf.has(check.shelf_id_snapshot)) {
+      latestByShelf.set(check.shelf_id_snapshot, check.checked_at)
+    }
+  }
+  return { data: latestByShelf }
+}
+
 export async function loadInventoryChecks(client, laboratoryId, shelfId) {
   let request = client.from('inventory_checks')
     .select('id,shelf_id,shelf_id_snapshot,shelf_code,shelf_name,performed_by,checked_at,present_units,damaged_units,skipped_units,quantity_discrepancies,comments,item_results')
     .eq('laboratory_id', laboratoryId)
+    .neq('result', 'pending')
   if (shelfId) request = request.eq('shelf_id_snapshot', shelfId)
   const result = await request.order('checked_at', { ascending: false }).order('id').limit(10)
-  if (result.error && ['42P01', '42703', 'PGRST204', 'PGRST205'].includes(result.error.code)) return { data: [], setupRequired: true, error: null }
+  if (checkSetupMissing(result.error)) return { data: [], setupRequired: true, error: null }
   return result
 }

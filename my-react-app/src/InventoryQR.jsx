@@ -3,6 +3,7 @@ import { fetchBorrowers, fetchInventoryByQR, supabase } from './lib/supabase'
 import { activeUnits, availableUnits, stockQuantity, itemName, itemLabel, shelfItems } from './lib/inventory'
 import { consumableQRValue, equipmentQRValue, isConsumableUnit } from './lib/inventoryQR'
 import { defaultReturnDate, localDateValue } from './lib/dates'
+import AppIcon from './AppIcon'
 import './InventoryQR.css'
 
 const unitName = unit => `Equipment ${String(unit.unit_number).padStart(3, '0')}`
@@ -74,6 +75,10 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canOpera
   const selectionDisabled = !canManage || busy || actionsUnavailable || !!bulkAction
   const deleteShelfHelp = migrationRequired ? 'Complete the database setup to delete shelves.' : permanentDeleteRequired ? 'Complete the permanent deletion database update shown on the main page.' : hasStock ? 'Move or delete the remaining items to empty this shelf. Return borrowed equipment first.' : ''
   function requestClose() { if (!busy) close() }
+  function backToShelfItems() {
+    setUnitId(null)
+    body.current?.scrollTo({ top: 0 })
+  }
   function openUnitAction(type, item) {
     if (type === 'return' ? !canOperate : !canManage) return
     setBulkAction(null)
@@ -245,7 +250,9 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canOpera
     finally { setDeleting(false) }
   }
   return <div className="backdrop inventory-qr-backdrop" onClick={requestClose}><div className={'modal qr-modal inventory-qr-modal' + (!addingItems && !unit ? ' shelf-inventory-modal' : '')} role="dialog" aria-modal="true" aria-label="Inventory QR labels" onClick={event => event.stopPropagation()}>
-    <button className="x" onClick={requestClose} disabled={busy} aria-label="Close QR labels">×</button>
+    <button type="button" className={unit ? 'x inventory-qr-back' : 'x'} onClick={unit ? backToShelfItems : requestClose} disabled={busy} aria-label={unit ? 'Back to shelf items' : 'Close QR labels'} title={unit ? 'Back to shelf items' : undefined}>
+      {unit ? <AppIcon name="back" /> : '×'}
+    </button>
     <div className="inventory-qr-body" ref={body}>
     {unitError && <div role="alert" className="connection-error">{unitError}</div>}
     {success && <div role="status" className="success-message">{success}</div>}
@@ -258,8 +265,7 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canOpera
       <label>Description (optional)<textarea aria-label="Description (optional)" maxLength={1000} disabled={busy} value={description} onChange={event => setDescription(event.target.value)}/></label>
       <div className="unit-action-buttons"><button className="primary" disabled={busy}>{savingStock ? 'Adding…' : 'Confirm add'}</button><button type="button" className="secondary" disabled={busy} onClick={() => { setAddingItems(false); setStockError('') }}>Cancel</button></div>
     </form>}
-    {(!canManage || !addingItems) && (unit ? <><button className="secondary" onClick={() => setUnitId(null)}>All items</button><QRLabel shelf={shelf} unit={unit}/>
-    </> : <>
+    {(!canManage || !addingItems) && (unit ? <QRLabel shelf={shelf} unit={unit}/> : <>
       <h2>{shelf.name} · items</h2>
       {shelf.description && <p className="item-description">{shelf.description}</p>}
       {canManage && actionsUnavailable && <p className="unit-setup-help">Complete the unit management database setup shown on the main page to enable Move and Delete.</p>}
