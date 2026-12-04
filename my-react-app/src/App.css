@@ -133,13 +133,18 @@ header p,
   .stats > .stat,
   .dashboard-shelves {
     background-color: color-mix(in srgb, var(--theme-surface, #fff) var(--dashboard-card-opacity, 40%), transparent);
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: var(--dashboard-backdrop, blur(4px));
+    backdrop-filter: var(--dashboard-backdrop, blur(4px));
   }
 
-  .app[data-theme="light"] :is(.stat, .dashboard-shelves) :is(h2, p, small, strong, em) {
+  .app[data-theme="light"] :is(.stats > .stat, .dashboard-shelves) {
+    --dashboard-backdrop: blur(4px) contrast(50%) brightness(160%);
+    --theme-border: #3a5246;
+    --theme-muted: var(--brand-ink);
+    --brand-heading: var(--brand-ink);
+    --theme-success-text: #07522e;
     color: var(--brand-ink);
-    text-shadow: 0 0 2px #fff, 0 0 6px #fff;
+    box-shadow: 0 4px 16px rgb(9 38 26 / 22%);
   }
 }
 
