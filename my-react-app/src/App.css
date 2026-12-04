@@ -1049,13 +1049,11 @@ td {
   min-width: 900px;
 }
 
-.transaction-borrower {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
+.history-table-scroll :is(th, td):last-child {
+  text-align: right;
 }
 
-.transaction-borrower button {
+.history-table-scroll td:last-child button {
   padding: 4px 9px;
   white-space: nowrap;
 }

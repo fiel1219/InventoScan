@@ -326,15 +326,13 @@ function TransactionHistory({ rows, loading, error }) {
       {error && <div className="connection-error">{error}</div>}
       {!loading && !error && !filteredRows.length && <div className="empty">No transactions match this filter.</div>}
       {filteredRows.length > 0 && <TableScroll className="history-table-scroll" label="Transaction records">
-        <table><thead><tr><th>BORROWER</th><th>ITEM</th><th>BORROWED</th><th>EXPECTED RETURN</th><th>BORROWED BY</th><th>RETURNED BY</th><th>STATUS</th></tr></thead>
+        <table><thead><tr><th>BORROWER</th><th>ITEM</th><th>BORROWED</th><th>EXPECTED RETURN</th><th>BORROWED BY</th><th>STATUS</th><th>DETAILS</th></tr></thead>
           <tbody>{filteredRows.map(record => <tr key={record.id}>
-            <td><div className="transaction-borrower">
-              <span>{record.borrowers?.name || '—'}</span>
-              <button type="button" className="secondary" aria-haspopup="dialog" aria-label={record.borrowers?.name ? `Details for ${record.borrowers.name}` : 'Transaction details'} onClick={() => setDetails(record)}>Details</button>
-            </div></td>
+            <td>{record.borrowers?.name || '—'}</td>
             <td>{record.checkout_item_name && <><b>{record.checkout_item_name}</b><br/></>}{transactionItemLocation(record) || '—'}</td>
-            <td>{new Date(record.borrowed_at).toLocaleDateString()}</td><td>{record.expected_return_at}</td><td>{record.borrowed_by || '—'}</td><td>{record.returned_by || '—'}</td>
+            <td>{new Date(record.borrowed_at).toLocaleDateString()}</td><td>{record.expected_return_at}</td><td>{record.borrowed_by || '—'}</td>
             <td><Badge tone={record.returned_at ? 'neutral' : ''}>{record.returned_at ? 'Returned' : 'Borrowed'}</Badge></td>
+            <td><button type="button" className="secondary" aria-haspopup="dialog" aria-label={record.borrowers?.name ? `Details for ${record.borrowers.name}` : 'Transaction details'} onClick={() => setDetails(record)}>Details</button></td>
           </tr>)}</tbody>
         </table>
       </TableScroll>}

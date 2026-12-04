@@ -64,7 +64,7 @@ function ItemList({ kind, title, rows, search, onDetails }) {
 
   return <section className="item-list-section" aria-label={title}>
     <h3>{title} <span>{rows.length}</span></h3>
-    {rows.length ? <TableScroll className="inventory-table" label={`${title} inventory`}>
+    {rows.length ? <TableScroll className="inventory-table" label={`${title} inventory`} visibleRows={consumable ? undefined : 5}>
       <table>
         <thead><tr><th>Reference</th><th>Item name</th><th>{consumable ? 'Quantity' : 'Status'}</th><th>Details</th></tr></thead>
         <tbody>{rows.map(({ shelf, item }) => {
