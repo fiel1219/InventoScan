@@ -208,7 +208,11 @@ export default function App() {
       const nextId = typeof preferredId === 'string' && preferredId !== laboratoryId && !canLeaveInventoryCheck() ? undefined : preferredId
       if(!await refreshInventory(nextId))throw new Error('Changes were saved, but inventory could not be refreshed. Refresh the page.')
     }}/>}
-    <main key={laboratoryId || 'no-laboratory'} className={[compactPage && 'compact-page', shelvesPage && 'shelves-layout', tablePage && 'table-layout'].filter(Boolean).join(' ') || undefined}><header className={hidePageHeader ? 'inventory-page-header' : undefined}><button ref={navigationToggle} className="mobile" aria-label={mobile ? 'Close navigation' : 'Open navigation'} aria-expanded={mobile} aria-controls="app-sidebar" onClick={()=>setMobile(!mobile)}>☰</button>{!hidePageHeader && <div><h1>{page}</h1><p>{isSupabaseConfigured ? selectedLaboratory?.name || 'Laboratory inventory' : 'Connection setup required'}</p></div>}</header>
+    <main key={laboratoryId || 'no-laboratory'} className={[compactPage && 'compact-page', shelvesPage && 'shelves-layout', tablePage && 'table-layout'].filter(Boolean).join(' ') || undefined}>
+    <header className={hidePageHeader ? 'inventory-page-header' : page === 'Dashboard' ? 'dashboard-page-header' : undefined}>
+      <button ref={navigationToggle} className="mobile" aria-label={mobile ? 'Close navigation' : 'Open navigation'} aria-expanded={mobile} aria-controls="app-sidebar" onClick={()=>setMobile(!mobile)}>☰</button>
+      {!hidePageHeader && <div><h1>{page}</h1><p>{isSupabaseConfigured ? selectedLaboratory?.name || 'Laboratory inventory' : 'Connection setup required'}</p></div>}
+    </header>
     {assignmentError && <div role="alert" className="connection-error">Could not load account assignments: {assignmentError}</div>}
     {error && <div className="connection-error"><b>Database connection error:</b> {error}</div>}
     {accountLoading && <p role="status">Loading your laboratory assignments…</p>}
