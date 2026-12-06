@@ -5,6 +5,12 @@ import './Users.css'
 import TableScroll from './TableScroll'
 import DetailsDialog from './DetailsDialog'
 
+const demoEmails = new Set([
+  'demo.admin@inventoscan.test',
+  'demo.labadmin@inventoscan.test',
+  'demo.operator@inventoscan.test',
+])
+
 export default function Users({ laboratories, laboratorySetupRequired, onAccountChange, currentUser }) {
   const [users, setUsers] = useState([]), [assignments, setAssignments] = useState([])
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [success, setSuccess] = useState('')
@@ -47,8 +53,9 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
   const activeAdmins = users.filter(user => user.role === 'Admin' && user.status === 'active').length
   const deletionBlocked = user => user.id === currentUser?.id ? 'You cannot delete your own signed-in account.'
     : user.role === 'Admin' && user.status === 'active' && activeAdmins <= 1 ? 'Keep at least one active System Admin.' : ''
-  const visible = filterUsers(users, assignments, query, role, laboratory)
-  const details = users.find(user => user.id === detailsId)
+  const personnel = users.filter(user => !demoEmails.has(user.email?.trim().toLowerCase()))
+  const visible = filterUsers(personnel, assignments, query, role, laboratory)
+  const details = personnel.find(user => user.id === detailsId)
   const rolesDisabled = busy || setupRequired || laboratorySetupRequired
   const shownAssignments = systemRole === 'Admin'
     ? assignments.filter(row => row.user_id === editing?.id).map(({ laboratory_id, role }) => ({ laboratory_id, role }))
