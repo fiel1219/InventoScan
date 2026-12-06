@@ -24,16 +24,20 @@ async function saveShelf(id, form, laboratoryId) {
 }
 
 function ShelfForm({ form, setForm, onSubmit, onCancel, busy, title }) {
-  return <form className="inventory-form shelf-details-form" onSubmit={onSubmit} aria-label={title || 'Add shelf'}>
-    {title && <h3>{title}</h3>}
+  return <form className="inventory-form shelf-details-form" onSubmit={onSubmit} aria-label={title}>
     {[['code','Shelf code'],['name','Shelf name']].map(([key,label]) => <label key={key}>{label}<input required maxLength={120} disabled={busy} autoFocus={key === 'code'} value={form[key]} onChange={event => setForm({ ...form, [key]: event.target.value })}/></label>)}
     <label>Description (optional)<textarea aria-label="Description (optional)" maxLength={1000} disabled={busy} value={form.description || ''} onChange={event => setForm({ ...form, description: event.target.value })}/></label>
     <div className="inventory-buttons"><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save shelf'}</button><button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button></div>
   </form>
 }
 
-export function AddShelfDialog({ onClose, onSaved, laboratoryId }) {
-  const [form, setForm] = useState(emptyShelf), [busy, setBusy] = useState(false), [error, setError] = useState('')
+export function ShelfDetailsDialog({ shelf, onClose, onSaved, laboratoryId }) {
+  const [form, setForm] = useState(() => shelf.id
+    ? { code: shelf.code, name: shelf.name, description: shelf.description }
+    : emptyShelf)
+  const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const titleId = useId()
+  const title = shelf.id ? 'Edit shelf' : 'Add shelf'
   useEffect(() => {
     const escape = event => { if (event.key === 'Escape' && !busy) onClose() }
     document.addEventListener('keydown', escape)
@@ -45,17 +49,17 @@ export function AddShelfDialog({ onClose, onSaved, laboratoryId }) {
     if (busy) return
     setBusy(true); setError('')
     try {
-      const { data, error: failure } = await saveShelf(null, form, laboratoryId)
+      const { data, error: failure } = await saveShelf(shelf.id ?? null, form, laboratoryId)
       if (failure) throw failure
       await onSaved(data)
     } catch (failure) { setError(failure.message) }
     finally { setBusy(false) }
   }
-  return <div className="backdrop shelf-form-backdrop" onClick={close}><div className="modal inventory-feature shelf-form-modal" role="dialog" aria-modal="true" aria-labelledby="add-shelf-title" onClick={event => event.stopPropagation()}>
-    <button className="x" type="button" onClick={close} disabled={busy} aria-label="Close add shelf">×</button>
-    <h2 id="add-shelf-title">Add shelf</h2>
+  return <div className="backdrop shelf-form-backdrop" onClick={close}><div className="modal inventory-feature shelf-form-modal" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={event => event.stopPropagation()}>
+    <button className="x" type="button" onClick={close} disabled={busy} aria-label={`Close ${title.toLowerCase()}`}>×</button>
+    <h2 id={titleId}>{title}</h2>
     <Message error={error}/>
-    <ShelfForm form={form} setForm={setForm} onSubmit={save} onCancel={close} busy={busy}/>
+    <ShelfForm form={form} setForm={setForm} onSubmit={save} onCancel={close} busy={busy} title={title}/>
   </div></div>
 }
 
@@ -127,7 +131,7 @@ function InventoryItemDetails({ shelf, item, consumable, canManage, onClose, onE
   </DetailsDialog>
 }
 
-function ItemEditDialog({ shelf, initialUnit, stockRecords, onClose, onSaved }) {
+export function ItemEditDialog({ shelf, initialUnit, stockRecords, onClose, onSaved }) {
   const [unit, setUnit] = useState(initialUnit)
   const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const dialog = useRef(null)

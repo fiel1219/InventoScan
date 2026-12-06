@@ -7,7 +7,7 @@ import DetailsDialog from './DetailsDialog'
 import TableScroll from './TableScroll'
 import { fetchShelves, fetchLaboratories, fetchTransactions, fetchApprovals, isSupabaseConfigured, returnEquipment, supabase } from './lib/supabase'
 import { InventoryLabels, InventoryScanner, ReturnShelfSelect } from './InventoryQR'
-import { AddShelfDialog, ItemManagement, Reports } from './InventoryFeatures'
+import { ItemEditDialog, ShelfDetailsDialog, ItemManagement, Reports } from './InventoryFeatures'
 import { activeUnits, itemLabel, itemName, shelfItems, shelfUnits, availableQuantity, inventoryCategoryTotals } from './lib/inventory'
 import { LaboratorySelector, LaboratoryManager } from './Laboratories'
 import { storedLaboratory, rememberLaboratory } from './lib/laboratories'
@@ -87,7 +87,8 @@ export default function App() {
   const [assignmentError,setAssignmentError] = useState('')
   const [accountLoading,setAccountLoading] = useState(Boolean(supabase)), [assignmentSetupRequired,setAssignmentSetupRequired] = useState(false)
   const [selectedShelf,setSelectedShelf] = useState(null)
-  const [addingShelf,setAddingShelf] = useState(false)
+  const [shelfForm,setShelfForm] = useState(null)
+  const [shelfItemEditor, setShelfItemEditor] = useState(null)
   const [migrationRequired,setMigrationRequired] = useState(false)
   const [unitActionsRequired,setUnitActionsRequired] = useState(true)
   const [permanentDeleteRequired,setPermanentDeleteRequired] = useState(true)
@@ -113,7 +114,7 @@ export default function App() {
     if (!availableLaboratories.some(laboratory=>laboratory.id===id)) return
     if (id === laboratoryId || !canLeaveInventoryCheck()) return
     setPage(previous => navigationPages(currentUser,userAssignments,id).includes(previous) ? previous : 'Dashboard')
-    setPreferredLaboratoryId(id);setQuery('');setSelectedShelf(null);setAddingShelf(false);setMobile(false)
+    setPreferredLaboratoryId(id);setQuery('');setSelectedShelf(null);setShelfForm(null);setShelfItemEditor(null);setMobile(false)
   }
   useEffect(() => {
     let active = true
@@ -258,7 +259,7 @@ export default function App() {
           <small className="shelf-stock-total"><b>{totals.equipment + totals.consumables}</b> total quantity <span>{activeUnits(s).filter(u=>u.status==='borrowed').length} borrowed</span></small>
         </article>
       })}
-        {canManageInventory && <button type="button" className="shelf shelf-add-card" aria-label="Add shelf" aria-haspopup="dialog" title="Add shelf" disabled={loading || Boolean(error) || migrationRequired} onClick={() => setAddingShelf(true)}>
+        {canManageInventory && <button type="button" className="shelf shelf-add-card" aria-label="Add shelf" aria-haspopup="dialog" title="Add shelf" disabled={loading || Boolean(error) || migrationRequired} onClick={() => setShelfForm({})}>
           <AppIcon name="plus" />
         </button>}
         {!loading && !error && !query && Array.from({ length: Math.max(emptyDesktopCards, emptyTabletCards) }, (_, index) => (
@@ -266,8 +267,9 @@ export default function App() {
         ))}
       </div></div>
     </section>}
-    {addingShelf && canManageInventory && <AddShelfDialog laboratoryId={scopedLaboratoryId} onClose={()=>setAddingShelf(false)} onSaved={async()=>{ setQuery(''); await refreshInventory(); setAddingShelf(false) }}/>}
-    {selectedShelf && dbShelves.some(shelf=>shelf.id===selectedShelf.id) && <InventoryLabels key={selectedShelf.id} shelf={dbShelves.find(shelf => shelf.id === selectedShelf.id)} shelves={dbShelves} close={()=>setSelectedShelf(null)} onChange={refreshInventory} canManage={canManageInventory} migrationRequired={migrationRequired} unitActionsRequired={unitActionsRequired} permanentDeleteRequired={permanentDeleteRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired} />}
+    {shelfForm && canManageInventory && <ShelfDetailsDialog shelf={shelfForm} laboratoryId={scopedLaboratoryId} onClose={()=>setShelfForm(null)} onSaved={async()=>{ setQuery(''); await refreshInventory(); setShelfForm(null) }}/>}
+    {!shelfForm && selectedShelf && dbShelves.some(shelf=>shelf.id===selectedShelf.id) && <InventoryLabels key={selectedShelf.id} shelf={dbShelves.find(shelf => shelf.id === selectedShelf.id)} shelves={dbShelves} close={()=>setSelectedShelf(null)} onChange={refreshInventory} onEditShelf={setShelfForm} onEditItem={setShelfItemEditor} canManage={canManageInventory} migrationRequired={migrationRequired} unitActionsRequired={unitActionsRequired} permanentDeleteRequired={permanentDeleteRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired} />}
+    {canManageInventory && shelfItemEditor && <ItemEditDialog {...shelfItemEditor} onClose={() => setShelfItemEditor(null)} onSaved={() => refreshInventory()}/>}
     {((canAccessInventory && ['Returns','Transaction History'].includes(page)) || (isSystemAdmin && page==='Admin Approvals')) && <DatabaseTable key={`${page}:${laboratoryId}`} laboratoryId={scopedLaboratoryId} page={page} onChange={refreshInventory} migrationRequired={migrationRequired} shelves={dbShelves}/>}
     </main></div>
 }

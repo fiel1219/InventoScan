@@ -31,9 +31,11 @@
   padding: 20px;
 }
 
-.inventory-qr-modal .inventory-qr-back {
+.inventory-qr-nav-button {
   display: grid;
   place-items: center;
+  align-self: flex-end;
+  flex-shrink: 0;
   width: 36px;
   height: 36px;
   padding: 0;
@@ -41,16 +43,13 @@
   border-radius: 8px;
   background: var(--theme-surface-muted, #f6f7fb);
   color: var(--theme-text, #20382a);
-  z-index: 1;
+  font-size: 24px;
+  line-height: 1;
 }
 
-.inventory-qr-back:focus-visible {
+.inventory-qr-nav-button:focus-visible {
   outline: 2px solid var(--brand-focus);
   outline-offset: 2px;
-}
-
-.inventory-qr-back + .inventory-qr-body {
-  padding-top: 24px;
 }
 
 .shelf-inventory-columns {
@@ -235,7 +234,7 @@
 
 .inventory-qr-action-buttons {
   display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-template-columns: repeat(3,minmax(0,1fr));
   gap: 10px;
 }
 

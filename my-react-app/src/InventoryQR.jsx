@@ -48,7 +48,7 @@ export function ItemQRPreview({ shelf, unit, onBack }) {
     if (event.target === event.currentTarget) event.currentTarget.close()
   }}>
     <div className="modal qr-modal inventory-qr-modal">
-      <button type="button" className="x inventory-qr-back" aria-label="Back to item details" title="Back to item details"
+      <button type="button" className="inventory-qr-nav-button" aria-label="Back to item details" title="Back to item details"
         autoFocus onClick={() => dialog.current.close()}><AppIcon name="back"/></button>
       <div className="inventory-qr-body"><QRLabel shelf={shelf} unit={unit}/></div>
     </div>
@@ -62,7 +62,7 @@ export function ReturnShelfSelect({ shelves, value, onChange, disabled }) {
   </select></label>
 }
 
-export function InventoryLabels({ shelf, shelves = [], close, onChange, canManage = false, migrationRequired = false, unitActionsRequired = false, permanentDeleteRequired = false, itemNamesRequired = false, itemCategoriesRequired = false }) {
+export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditShelf, onEditItem, canManage = false, migrationRequired = false, unitActionsRequired = false, permanentDeleteRequired = false, itemNamesRequired = false, itemCategoriesRequired = false }) {
   const [unitId, setUnitId] = useState(null)
   const [deleting, setDeleting] = useState(false), [deleteError, setDeleteError] = useState('')
   const [action, setAction] = useState(null), [destinationId, setDestinationId] = useState(''), [reason, setReason] = useState('')
@@ -187,6 +187,11 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canManag
     setDestinationId(''); setReason(''); setUnitError(''); setSuccess(''); setStockError('')
     body.current?.scrollTo({ top:0 })
   }
+  function editSelectedItem() {
+    const stockRecords = selectedConsumables[0]?.units ?? []
+    const initialUnit = selectedEquipment[0] ?? stockRecords[0]
+    onEditItem({ shelf, initialUnit, stockRecords })
+  }
   async function saveBulkAction(event) {
     event.preventDefault()
     if (!canManage || busy || !bulkAction || actionsUnavailable || (bulkAction.type === 'delete' && permanentDeleteRequired)) return
@@ -294,7 +299,7 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canManag
     finally { setDeleting(false) }
   }
   return <div className="backdrop inventory-qr-backdrop" onClick={requestClose}><div className={'modal qr-modal inventory-qr-modal' + (!addingItems && !unit ? ' shelf-inventory-modal' : '')} role="dialog" aria-modal="true" aria-label="Inventory QR labels" onClick={event => event.stopPropagation()}>
-    <button ref={qrBackButton} type="button" className={unit ? 'x inventory-qr-back' : 'x'} onClick={unit ? backToShelfItems : requestClose} disabled={busy} aria-label={unit ? 'Back to shelf items' : 'Close QR labels'} title={unit ? 'Back to shelf items' : undefined}>
+    <button ref={qrBackButton} type="button" className="inventory-qr-nav-button" onClick={unit ? backToShelfItems : requestClose} disabled={busy} aria-label={unit ? 'Back to shelf items' : 'Close QR labels'} title={unit ? 'Back to shelf items' : 'Close QR labels'}>
       {unit ? <AppIcon name="back" /> : '×'}
     </button>
     <div className="inventory-qr-body" ref={body}>
@@ -317,6 +322,8 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canManag
         <button type="button" className="secondary" disabled={selectionDisabled || selectedCount === selectableKeys.length} onClick={() => setSelectedKeys(selectableKeys)}>Select all items</button>
         <span role="status">{selectedCount} selected</span>
         {!!selectedCount && <button type="button" className="secondary" disabled={selectionDisabled} onClick={() => setSelectedKeys([])}>Clear selection</button>}
+        {selectedCount === 1 && <button type="button" className="secondary" aria-haspopup="dialog"
+          disabled={selectionDisabled || Boolean(actionUnit || actionConsumable)} onClick={editSelectedItem}>Edit item</button>}
         <button type="button" className="secondary" disabled={busy || actionsUnavailable || !selectedCount || !!bulkAction || !destinations.length} onClick={() => openBulkAction('move')}>Move selected</button>
         <button type="button" className="delete-unit-button" disabled={busy || actionsUnavailable || permanentDeleteRequired || !selectedCount || !!bulkAction} onClick={() => openBulkAction('delete')}>Delete selected</button>
       </div>}
@@ -391,6 +398,7 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canManag
       {deleteShelfHelp && <p id="delete-shelf-help">{deleteShelfHelp}</p>}
       <div className="inventory-qr-action-buttons">
         <button type="button" className="primary" disabled={busy || addingItems || migrationRequired || itemNamesRequired || itemCategoriesRequired} onClick={openAddItems}>Add items</button>
+        <button type="button" className="secondary" aria-haspopup="dialog" disabled={busy || migrationRequired} onClick={() => onEditShelf(shelf)}>Edit shelf</button>
         <button type="button" className="delete-shelf-button" disabled={busy || addingItems || hasStock || migrationRequired || permanentDeleteRequired} aria-describedby={deleteShelfHelp ? 'delete-shelf-help' : undefined} onClick={deleteShelf}>{deleting ? 'Deleting…' : 'Delete shelf'}</button>
       </div>
     </div>}
