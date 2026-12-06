@@ -204,7 +204,7 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
     </div>
   }
   function openBulkAction(type) {
-    if (!canManage || busy || actionsUnavailable || !selectedCount || (type === 'delete' && permanentDeleteRequired)) return
+    if (!canManage || busy || actionsUnavailable || selectedCount < 2 || (type === 'delete' && permanentDeleteRequired)) return
     setBulkAction({ type, equipment:selectedEquipment, consumables:selectedConsumables })
     setAction(null); setConsumableAction(null); setUnitId(null)
     setDestinationId(''); setReason(''); setUnitError(''); setSuccess(''); setStockError('')
@@ -378,8 +378,10 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
         {!!selectedCount && <button type="button" className="secondary" disabled={selectionDisabled} onClick={() => setSelectedKeys([])}>Clear selection</button>}
         {selectedCount === 1 && <button type="button" className="secondary" aria-haspopup="dialog"
           disabled={selectionDisabled} onClick={editSelectedItem}>Edit item</button>}
-        <button type="button" className="secondary" disabled={selectionDisabled || !selectedCount || !destinations.length} onClick={() => openBulkAction('move')}>Move selected</button>
-        <button type="button" className="delete-unit-button" disabled={selectionDisabled || permanentDeleteRequired || !selectedCount} onClick={() => openBulkAction('delete')}>Delete selected</button>
+        {selectedCount > 1 && <>
+          <button type="button" className="secondary" disabled={selectionDisabled || !destinations.length} onClick={() => openBulkAction('move')}>Move selected</button>
+          <button type="button" className="delete-unit-button" disabled={selectionDisabled || permanentDeleteRequired} onClick={() => openBulkAction('delete')}>Delete selected</button>
+        </>}
       </div>}
       <div className="shelf-inventory-columns"><section className="shelf-equipment-column" aria-label="Equipment"><h3>Equipment</h3>
       {!equipmentUnits.length && <p className="inventory-column-empty">No equipment.</p>}
