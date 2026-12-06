@@ -1,12 +1,11 @@
 import { loadPagedRows } from './queryData.js'
 
 // Select all columns so older databases can still load inventory before migration.
-export async function loadInventoryUnits(client, shelfId) {
+async function loadInventoryUnits(client) {
   const units = []
   for (let offset = 0; ; offset += 500) {
-    let request = client.from('inventory_units').select('*').order('unit_number').order('id').range(offset, offset + 499)
-    if (shelfId) request = request.eq('shelf_id', shelfId)
-    const { data, error } = await request
+    const { data, error } = await client.from('inventory_units').select('*')
+      .order('unit_number').order('id').range(offset, offset + 499)
     if (error) return { data: null, error }
     units.push(...data.filter(unit => !unit.retired_at))
     if (data.length < 500) break

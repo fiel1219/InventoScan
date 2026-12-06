@@ -32,11 +32,7 @@
     color: var(--theme-text);
   }
 
-  .auth-screen .login-card .demo-login-button {
-    --brand-heading: var(--brand-ink);
-  }
-
-  .auth-screen .login-card :is(input, .login-button, .password-toggle, .demo-login-button, .login-error) {
+  .auth-screen .login-card :is(input, .login-button, .password-toggle, .login-error) {
     text-shadow: none;
   }
 }
@@ -53,72 +49,6 @@
   padding: 6px;
   color: var(--brand-link);
   font-size: 13px;
-}
-
-.demo-login {
-  border-top: 1px solid #e9ebf2;
-  margin-top: 22px;
-  padding-top: 20px;
-}
-
-.demo-login h3 {
-  font-size: 14px;
-  margin: 0 0 6px;
-}
-
-.login-card .demo-login p {
-  font-size: 12px;
-  margin-bottom: 14px;
-  line-height: 1.5;
-}
-
-.demo-login-options {
-  display: grid;
-  gap: 10px;
-}
-
-.demo-login-button {
-  display: grid;
-  gap: 5px;
-  text-align: left;
-  border: 1px solid #d2e3ce;
-  background: #f1f7ed;
-  border-radius: 9px;
-  padding: 13px;
-  width: 100%;
-  color: #20382a;
-}
-
-.demo-login-button:hover:not(:disabled) {
-  background: #fff5c2;
-  border-color: var(--brand-link);
-}
-
-.demo-login-button:focus-visible {
-  outline: 2px solid var(--brand-focus);
-  outline-offset: 3px;
-}
-
-.demo-role {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.demo-email {
-  font-size: 11px;
-  color: #70748b;
-  overflow-wrap: anywhere;
-}
-
-.demo-action {
-  font-size: 11px;
-  color: var(--brand-link);
-  margin-top: 3px;
-}
-
-.demo-login-button:disabled {
-  opacity: .55;
-  cursor: wait;
 }
 
 .auth-screen .login-card input:focus-visible {
@@ -172,12 +102,6 @@
   outline-offset: -2px;
 }
 
-.demo-access {
-  font-size: 11px;
-  font-weight: 600;
-  color: #335640;
-}
-
 @media (min-width: 1201px) and (hover: hover) and (pointer: fine) {
   .auth-screen .login-card {
     --login-text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 2px 9px #000;
@@ -195,11 +119,11 @@
     font-size: 12px;
   }
 
-  .auth-screen .login-card :is(h3, .auth-switch) {
+  .auth-screen .login-card .auth-switch {
     font-size: 18px;
   }
 
-  .auth-screen .login-card :is(p, label, .auth-link, .demo-role, .login-error) {
+  .auth-screen .login-card :is(p, label, .auth-link, .login-error) {
     font-size: 15px;
   }
 
@@ -210,9 +134,5 @@
   .auth-screen .login-card .login-button {
     font-size: 15px;
     text-shadow: 0 1px 2px #0008;
-  }
-
-  .auth-screen .login-card :is(.demo-access, .demo-email, .demo-action) {
-    font-size: 13px;
   }
 }

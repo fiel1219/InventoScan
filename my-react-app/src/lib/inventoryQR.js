@@ -2,7 +2,6 @@ const equipmentPrefix = 'VSU-EQUIPMENT:'
 const consumablePrefix = 'VSU-CONSUMABLE:'
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export const isConsumableShelf = shelf => shelf?.inventory_kind === 'consumable'
 export const itemKind = (unit, shelf) => unit?.inventory_kind || shelf?.inventory_kind || 'equipment'
 export const isConsumableUnit = (unit, shelf) => itemKind(unit, shelf) === 'consumable'
 
@@ -75,7 +74,9 @@ export async function resolveInventoryQR(client, value) {
       if (names.size !== 1) throw new Error('This consumable reference matches multiple items. Correct its inventory records before issuing stock.')
       return { data: { ...shelf, qr_kind: 'consumable', qr_item_name: name(units[0]), inventory_units: units }, error: null }
     }
-    if (!units.length && !isConsumableShelf(shelf)) throw new Error('No consumables are available on this shelf. Scan the QR on the individual equipment unit for equipment.')
+    if (!units.length && shelf.inventory_kind !== 'consumable') {
+      throw new Error('No consumables are available on this shelf. Scan the QR on the individual equipment unit for equipment.')
+    }
     return { data: { ...shelf, qr_kind: 'consumable', inventory_units: units }, error: null }
   } catch (error) { return { data: null, error } }
 }

@@ -610,21 +610,6 @@ td {
   line-height: 1.5;
 }
 
-.result-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: start;
-}
-
-.result-title h2 {
-  margin: 5px 0;
-}
-
-.result-title p {
-  margin: 0;
-  color: var(--theme-muted, #8690a5);
-}
-
 @media (max-width: 1050px) {
   .scanner-grid {
     grid-template-columns: minmax(0,1fr);

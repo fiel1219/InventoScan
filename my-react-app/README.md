@@ -115,7 +115,7 @@ Inventory data and setup queries load in parallel. Successful schema checks shar
 | Laboratory Admin | Science Laboratory | demo.labadmin@inventoscan.test | InventoLabAdmin2026! |
 | Laboratory Operator | Science Laboratory | demo.operator@inventoscan.test | InventoOperator2026! |
 
-Run the entire [demo_accounts.sql](supabase/demo_accounts.sql) script in Supabase SQL Editor after the database migrations, then select a demo on the sign-in page. The script creates or refreshes three confirmed logins and makes Science Laboratory the only assignment for the two lab demos. The System Admin gets access to all laboratories through its system role. The existing Science Laboratory must be present. The SQL result lists each account's role and laboratory access. Use this script on a demo database because the credentials, including the System Admin's, are public.
+Run the entire [demo_accounts.sql](supabase/demo_accounts.sql) script in Supabase SQL Editor after the database migrations, then enter the demo email and password on the sign-in page. The script creates or refreshes three confirmed logins and makes Science Laboratory the only assignment for the two lab demos. The System Admin gets access to all laboratories through its system role. The existing Science Laboratory must be present. The SQL result lists each account's role and laboratory access. Use this script on a demo database because the credentials, including the System Admin's, are public.
 
 ## Verification
 

@@ -73,10 +73,6 @@
   color: var(--brand-heading);
 }
 
-.login-card .demo-role {
-  color: var(--brand-heading);
-}
-
 .side nav button.active {
   box-shadow: inset 3px 0 0 var(--brand-yellow);
 }
