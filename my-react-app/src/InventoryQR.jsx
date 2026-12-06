@@ -93,6 +93,8 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canManag
   const hasBorrowed = remainingShelf.inventory_units.some(item => item.status === 'borrowed')
   const hasStock = hasBorrowed || stockQuantity(remainingShelf) > 0
   const busy = deleting || savingUnit || savingStock
+  const deletingItems = (actionUnit && action.type === 'delete') ||
+    (actionConsumable && consumableAction.type === 'delete') || bulkAction?.type === 'delete'
   const actionsUnavailable = migrationRequired || unitActionsRequired || itemCategoriesRequired
   const selectableKeys = [...equipmentUnits.map(item => `equipment:${item.id}`), ...consumableItems.map(item => item.key)]
   const selectedEquipment = equipmentUnits.filter(item => selectedKeys.includes(`equipment:${item.id}`))
@@ -384,7 +386,7 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canManag
       </section></div>
     </>)}
     </div>
-    {canManage && !addingItems && <div className="inventory-qr-actions">
+    {canManage && !addingItems && !unit && !deletingItems && <div className="inventory-qr-actions">
       {deleteError && <div role="alert" className="connection-error">{deleteError}</div>}
       {deleteShelfHelp && <p id="delete-shelf-help">{deleteShelfHelp}</p>}
       <div className="inventory-qr-action-buttons">
