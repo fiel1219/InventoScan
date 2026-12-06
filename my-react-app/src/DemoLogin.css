@@ -17,7 +17,7 @@
   }
 
   .auth-screen .login-card .login-brand .eyebrow,
-  .auth-screen .login-card .resend-confirmation-link {
+  .auth-screen .login-card .auth-link {
     color: inherit;
   }
 
@@ -47,7 +47,7 @@
   min-width: 0;
 }
 
-.resend-confirmation-link {
+.auth-link {
   display: inline-block;
   padding: 6px;
   color: var(--brand-link);
@@ -182,7 +182,7 @@
     --login-text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 2px 9px #000;
   }
 
-  .auth-screen .login-card h2 {
+  .auth-screen .login-card :is(h1, h2) {
     font-size: 32px;
   }
 
@@ -198,7 +198,7 @@
     font-size: 18px;
   }
 
-  .auth-screen .login-card :is(p, label, .resend-confirmation-link, .demo-role, .login-error) {
+  .auth-screen .login-card :is(p, label, .auth-link, .demo-role, .login-error) {
     font-size: 15px;
   }
 

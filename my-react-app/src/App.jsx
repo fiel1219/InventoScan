@@ -33,7 +33,7 @@ const navSections = [
     { page: 'Reports', icon: 'reports' },
   ] },
 ]
-const admin = [{ page: 'Users', icon: 'users' }, { page: 'Admin Approvals', icon: 'approvals' }]
+const admin = [{ page: 'Users', label: 'Personnel', icon: 'users' }, { page: 'Admin Approvals', icon: 'approvals' }]
 const Badge = ({children,tone=''}) => <span className={'badge '+tone}>{children}</span>
 
 function emptyShelfCardCount(cardCount, columns) {
