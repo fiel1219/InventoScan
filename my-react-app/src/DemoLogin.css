@@ -1,4 +1,5 @@
 .login-screen.auth-screen {
+  align-items: safe center;
   background: #082417 url('./assets/computer-lab-login.jpg') center / cover no-repeat;
 }
 
