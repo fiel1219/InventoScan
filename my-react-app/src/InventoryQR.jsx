@@ -93,8 +93,10 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
   const hasBorrowed = remainingShelf.inventory_units.some(item => item.status === 'borrowed')
   const hasStock = hasBorrowed || stockQuantity(remainingShelf) > 0
   const busy = deleting || savingUnit || savingStock
-  const deletingItems = (actionUnit && action.type === 'delete') ||
-    (actionConsumable && consumableAction.type === 'delete') || bulkAction?.type === 'delete'
+  const showingItemAction = canManage && Boolean(actionUnit || actionConsumable || bulkAction)
+  const showBackButton = Boolean(unit) || showingItemAction
+  const showingItemList = !showBackButton && (!canManage || !addingItems)
+  const navLabel = showBackButton ? 'Back to shelf items' : 'Close QR labels'
   const actionsUnavailable = migrationRequired || unitActionsRequired || itemCategoriesRequired
   const selectableKeys = [...equipmentUnits.map(item => `equipment:${item.id}`), ...consumableItems.map(item => item.key)]
   const selectedEquipment = equipmentUnits.filter(item => selectedKeys.includes(`equipment:${item.id}`))
@@ -116,10 +118,20 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
     }
   }, [unit])
 
+  useLayoutEffect(() => {
+    if (showingItemAction) qrBackButton.current?.focus({ preventScroll: true })
+  }, [showingItemAction])
+
   function requestClose() { if (!busy) close() }
   function backToShelfItems() {
+    if (busy) return
     setUnitId(null)
+    setAction(null)
+    setConsumableAction(null)
+    setBulkAction(null)
+    setUnitError('')
     body.current?.scrollTo({ top: 0 })
+    qrBackButton.current?.focus({ preventScroll: true })
   }
   function openUnitAction(type, item) {
     if (!canManage) return
@@ -192,7 +204,7 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
     </div>
   }
   function openBulkAction(type) {
-    if (!canManage || busy || actionsUnavailable || !selectedCount || (type === 'delete' && permanentDeleteRequired)) return
+    if (!canManage || busy || actionsUnavailable || selectedCount < 2 || (type === 'delete' && permanentDeleteRequired)) return
     setBulkAction({ type, equipment:selectedEquipment, consumables:selectedConsumables })
     setAction(null); setConsumableAction(null); setUnitId(null)
     setDestinationId(''); setReason(''); setUnitError(''); setSuccess(''); setStockError('')
@@ -309,9 +321,9 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
     } catch (failure) { setDeleteError(failure.message) }
     finally { setDeleting(false) }
   }
-  return <div className="backdrop inventory-qr-backdrop" onClick={requestClose}><div className={'modal qr-modal inventory-qr-modal' + (!addingItems && !unit ? ' shelf-inventory-modal' : '')} role="dialog" aria-modal="true" aria-label="Inventory QR labels" onClick={event => event.stopPropagation()}>
-    <button ref={qrBackButton} type="button" className="inventory-qr-nav-button" onClick={unit ? backToShelfItems : requestClose} disabled={busy} aria-label={unit ? 'Back to shelf items' : 'Close QR labels'} title={unit ? 'Back to shelf items' : 'Close QR labels'}>
-      {unit ? <AppIcon name="back" /> : '×'}
+  return <div className="backdrop inventory-qr-backdrop" onClick={requestClose}><div className={'modal qr-modal inventory-qr-modal' + (showingItemList || bulkAction ? ' shelf-inventory-modal' : '')} role="dialog" aria-modal="true" aria-label="Inventory QR labels" onClick={event => event.stopPropagation()}>
+    <button ref={qrBackButton} type="button" className="inventory-qr-nav-button" onClick={showBackButton ? backToShelfItems : requestClose} disabled={busy} aria-label={navLabel} title={navLabel}>
+      {showBackButton ? <AppIcon name="back" /> : '×'}
     </button>
     <div className="inventory-qr-body" ref={body}>
     {unitError && <div role="alert" className="connection-error">{unitError}</div>}
@@ -325,19 +337,7 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
       <label>Description (optional)<textarea aria-label="Description (optional)" maxLength={1000} disabled={busy} value={description} onChange={event => setDescription(event.target.value)}/></label>
       <div className="unit-action-buttons"><button className="primary" disabled={busy}>{savingStock ? 'Adding…' : 'Confirm add'}</button><button type="button" className="secondary" disabled={busy} onClick={() => { setAddingItems(false); setStockError('') }}>Cancel</button></div>
     </form>}
-    {(!canManage || !addingItems) && (unit ? <QRLabel shelf={shelf} unit={unit}/> : <>
-      <h2>{shelf.name} · items</h2>
-      {shelf.description && <p className="item-description">{shelf.description}</p>}
-      {canManage && actionsUnavailable && <p className="unit-setup-help">Complete the unit management database setup shown on the main page to enable Move and Delete.</p>}
-      {canManage && !!selectableKeys.length && <div className="inventory-selection-toolbar" role="group" aria-label="Item selection">
-        <button type="button" className="secondary" disabled={selectionDisabled || selectedCount === selectableKeys.length} onClick={() => setSelectedKeys(selectableKeys)}>Select all items</button>
-        <span role="status">{selectedCount} selected</span>
-        {!!selectedCount && <button type="button" className="secondary" disabled={selectionDisabled} onClick={() => setSelectedKeys([])}>Clear selection</button>}
-        {selectedCount === 1 && <button type="button" className="secondary" aria-haspopup="dialog"
-          disabled={selectionDisabled || Boolean(actionUnit || actionConsumable)} onClick={editSelectedItem}>Edit item</button>}
-        <button type="button" className="secondary" disabled={busy || actionsUnavailable || !selectedCount || !!bulkAction || !destinations.length} onClick={() => openBulkAction('move')}>Move selected</button>
-        <button type="button" className="delete-unit-button" disabled={busy || actionsUnavailable || permanentDeleteRequired || !selectedCount || !!bulkAction} onClick={() => openBulkAction('delete')}>Delete selected</button>
-      </div>}
+    {unit && <QRLabel shelf={shelf} unit={unit}/>}
       {canManage && bulkAction && <form className="unit-action-form" aria-label={`${bulkAction.type === 'move' ? 'Move' : 'Delete'} selected items`} onSubmit={saveBulkAction}>
         <h3>{bulkAction.type === 'move' ? 'Move' : 'Delete'} {bulkAction.equipment.length + bulkAction.consumables.length} selected item(s)</h3>
         <ul className="bulk-item-summary">
@@ -349,7 +349,7 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
           <label>Destination shelf<select aria-label="Destination shelf" required disabled={busy} value={destinationId} onChange={event => setDestinationId(event.target.value)}><option value="">Choose a shelf</option>{destinations.map(item => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>
         </> : <p>Permanently delete these items and their remaining quantities from the database. This cannot be undone. Historical movement records remain.</p>}
         <label>{bulkAction.type === 'delete' ? 'Deletion reason' : 'Move notes (optional)'}<textarea aria-label={bulkAction.type === 'delete' ? 'Deletion reason' : 'Move notes (optional)'} required={bulkAction.type === 'delete'} maxLength={1000} disabled={busy} value={reason} onChange={event => setReason(event.target.value)}/></label>
-        <div className="unit-action-buttons"><button className={bulkAction.type === 'delete' ? 'delete-unit-button' : 'primary'} disabled={busy || (bulkAction.type === 'move' && !destinations.length)}>{savingUnit ? 'Saving…' : bulkAction.type === 'delete' ? 'Confirm delete selected' : 'Confirm move selected'}</button><button type="button" className="secondary" disabled={busy} onClick={() => { setBulkAction(null); setUnitError('') }}>Cancel</button></div>
+        <div className="unit-action-buttons"><button className={bulkAction.type === 'delete' ? 'delete-unit-button' : 'primary'} disabled={busy || (bulkAction.type === 'move' && !destinations.length)}>{savingUnit ? 'Saving…' : bulkAction.type === 'delete' ? 'Confirm delete selected' : 'Confirm move selected'}</button><button type="button" className="secondary" disabled={busy} onClick={backToShelfItems}>Cancel</button></div>
       </form>}
       {actionConsumable && <form className="unit-action-form" aria-label={`${consumableAction.type === 'move' ? 'Move' : 'Delete'} consumable`} onSubmit={saveConsumableAction}>
         <h3>{consumableAction.type === 'move' ? 'Move' : 'Delete'} {itemLabel(actionConsumable.units[0],shelf)} · {actionConsumable.name}</h3>
@@ -359,15 +359,30 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
           {!destinations.length && <p>Add another shelf before moving this item.</p>}
         </> : <p>Permanently delete this consumable and its remaining quantity of {actionConsumable.quantity} from the database. This cannot be undone. Historical movement records remain.</p>}
         <label>{consumableAction.type === 'delete' ? 'Deletion reason' : 'Move notes (optional)'}<textarea aria-label={consumableAction.type === 'delete' ? 'Deletion reason' : 'Move notes (optional)'} required={consumableAction.type === 'delete'} maxLength={1000} disabled={busy} value={reason} onChange={event => setReason(event.target.value)}/></label>
-        <div className="unit-action-buttons"><button className={consumableAction.type === 'delete' ? 'delete-unit-button' : 'primary'} disabled={busy || (consumableAction.type === 'move' && !destinations.length)}>{savingUnit ? 'Saving…' : consumableAction.type === 'delete' ? 'Confirm delete' : 'Confirm move'}</button><button type="button" className="secondary" disabled={busy} onClick={() => { setConsumableAction(null); setUnitError('') }}>Cancel</button></div>
+        <div className="unit-action-buttons"><button className={consumableAction.type === 'delete' ? 'delete-unit-button' : 'primary'} disabled={busy || (consumableAction.type === 'move' && !destinations.length)}>{savingUnit ? 'Saving…' : consumableAction.type === 'delete' ? 'Confirm delete' : 'Confirm move'}</button><button type="button" className="secondary" disabled={busy} onClick={backToShelfItems}>Cancel</button></div>
       </form>}
-      {actionUnit && <form className="unit-action-form" onSubmit={saveUnitAction}>
-        <h3>{action.type === 'move' ? 'Move' : 'Delete'} {unitName(actionUnit)}</h3>
+      {actionUnit && <form className="unit-action-form" aria-label={`${action.type === 'move' ? 'Move' : 'Delete'} equipment`} onSubmit={saveUnitAction}>
+        <h3>{action.type === 'move' ? 'Move' : 'Delete'} {unitName(actionUnit)} · {itemName(actionUnit, shelf)}</h3>
         {action.type === 'move' ? <><label>Destination shelf<select aria-label="Destination shelf" required disabled={busy} value={destinationId} onChange={event => setDestinationId(event.target.value)}><option value="">Choose a shelf</option>{destinations.map(item => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>
           <p>{destinations.length ? 'The unit keeps its item name, category, permanent ID, and QR code. Its display number may change on the new shelf.' : 'Add another shelf before moving this unit.'}</p></> : <p>This permanently deletes the equipment unit’s database row. This cannot be undone. Historical transaction records will remain.</p>}
         <label>{action.type === 'delete' ? 'Deletion reason' : 'Move notes (optional)'}<textarea required={action.type === 'delete'} maxLength={1000} disabled={busy} value={reason} onChange={event => setReason(event.target.value)}/></label>
-        <div className="unit-action-buttons"><button className={action.type === 'delete' ? 'delete-unit-button' : 'primary'} disabled={busy || (action.type === 'move' && !destinations.length) || (action.type === 'delete' && permanentDeleteRequired)}>{savingUnit ? 'Saving…' : action.type === 'delete' ? 'Confirm delete' : 'Confirm move'}</button><button type="button" className="secondary" disabled={busy} onClick={() => { setAction(null); setUnitError('') }}>Cancel</button></div>
+        <div className="unit-action-buttons"><button className={action.type === 'delete' ? 'delete-unit-button' : 'primary'} disabled={busy || (action.type === 'move' && !destinations.length) || (action.type === 'delete' && permanentDeleteRequired)}>{savingUnit ? 'Saving…' : action.type === 'delete' ? 'Confirm delete' : 'Confirm move'}</button><button type="button" className="secondary" disabled={busy} onClick={backToShelfItems}>Cancel</button></div>
       </form>}
+    {showingItemList && <>
+      <h2>{shelf.name} · items</h2>
+      {shelf.description && <p className="item-description">{shelf.description}</p>}
+      {canManage && actionsUnavailable && <p className="unit-setup-help">Complete the unit management database setup shown on the main page to enable Move and Delete.</p>}
+      {canManage && !!selectableKeys.length && <div className="inventory-selection-toolbar" role="group" aria-label="Item selection">
+        <button type="button" className="secondary" disabled={selectionDisabled || selectedCount === selectableKeys.length} onClick={() => setSelectedKeys(selectableKeys)}>Select all items</button>
+        <span role="status">{selectedCount} selected</span>
+        {!!selectedCount && <button type="button" className="secondary" disabled={selectionDisabled} onClick={() => setSelectedKeys([])}>Clear selection</button>}
+        {selectedCount === 1 && <button type="button" className="secondary" aria-haspopup="dialog"
+          disabled={selectionDisabled} onClick={editSelectedItem}>Edit item</button>}
+        {selectedCount > 1 && <>
+          <button type="button" className="secondary" disabled={selectionDisabled || !destinations.length} onClick={() => openBulkAction('move')}>Move selected</button>
+          <button type="button" className="delete-unit-button" disabled={selectionDisabled || permanentDeleteRequired} onClick={() => openBulkAction('delete')}>Delete selected</button>
+        </>}
+      </div>}
       <div className="shelf-inventory-columns"><section className="shelf-equipment-column" aria-label="Equipment"><h3>Equipment</h3>
       {!equipmentUnits.length && <p className="inventory-column-empty">No equipment.</p>}
       <div className="equipment-label-list">{equipmentGroups.map(group => {
@@ -414,9 +429,9 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
         </div>
       </article>)}</div>
       </section></div>
-    </>)}
+    </>}
     </div>
-    {canManage && !addingItems && !unit && !deletingItems && <div className="inventory-qr-actions">
+    {canManage && showingItemList && <div className="inventory-qr-actions">
       {deleteError && <div role="alert" className="connection-error">{deleteError}</div>}
       {deleteShelfHelp && <p id="delete-shelf-help">{deleteShelfHelp}</p>}
       <div className="inventory-qr-action-buttons">
