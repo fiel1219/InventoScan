@@ -102,6 +102,36 @@
   margin-top: 4px;
 }
 
+.equipment-group {
+  border-top: 1px solid var(--theme-border, #e9ebf2);
+}
+
+.equipment-group-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+}
+
+.equipment-group-heading > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--desktop-text-body, 14px);
+}
+
+.equipment-group-heading > button {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 7px 8px;
+  font-size: var(--desktop-text-small, 11px);
+}
+
+.equipment-group-units {
+  border-inline-start: 2px solid var(--theme-border, #e9ebf2);
+  padding-inline-start: 8px;
+}
+
 .shelf-inventory-columns .unit-action-buttons {
   justify-content: flex-end;
   margin-top: 0;

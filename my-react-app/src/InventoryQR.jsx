@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { fetchBorrowers, fetchInventoryByQR, returnEquipment, supabase } from './lib/supabase'
 import { activeUnits, availableUnits, stockQuantity, itemName, itemLabel, shelfItems, shelfUnits } from './lib/inventory'
 import { consumableQRValue, equipmentQRValue, isConsumableUnit } from './lib/inventoryQR'
@@ -75,13 +75,19 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canManag
   const [stockItem, setStockItem] = useState('')
   const [description, setDescription] = useState('')
   const [inventoryKind, setInventoryKind] = useState('equipment')
+  const [expandedEquipmentGroups, setExpandedEquipmentGroups] = useState([])
   const body = useRef(null)
+  const qrBackButton = useRef(null)
+  const equipmentQRReturn = useRef(null)
+  const equipmentListId = useId()
   const remainingShelf = { ...shelf, inventory_units: activeUnits(shelf).filter(item => !removedIds.includes(item.id)) }
   const units = shelfUnits(remainingShelf)
   const unit = units.find(item => item.id === unitId)
   const actionUnit = canManage ? units.find(item => item.id === action?.id) : null
   const equipmentUnits = units.filter(item => !isConsumableUnit(item, shelf))
-  const consumableItems = shelfItems({ ...shelf, inventory_units: units.filter(item => isConsumableUnit(item, shelf)) })
+  const itemGroups = shelfItems({ ...shelf, inventory_units: units })
+  const equipmentGroups = itemGroups.filter(group => group.kind === 'equipment')
+  const consumableItems = itemGroups.filter(group => group.kind === 'consumable')
   const actionConsumable = canManage && consumableItems.find(item => item.key === consumableAction?.key)
   const destinations = shelves.filter(item => item.id !== shelf.id && item.status === 'active')
   const hasBorrowed = remainingShelf.inventory_units.some(item => item.status === 'borrowed')
@@ -94,6 +100,20 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canManag
   const selectedCount = selectedEquipment.length + selectedConsumables.length
   const selectionDisabled = !canManage || busy || actionsUnavailable || !!bulkAction
   const deleteShelfHelp = migrationRequired ? 'Complete the database setup to delete shelves.' : permanentDeleteRequired ? 'Complete the permanent deletion database update shown on the main page.' : hasBorrowed ? 'Process this shelf’s outstanding loans in Returns before deleting it.' : hasStock ? 'Move or delete the remaining items to empty this shelf.' : ''
+
+  useLayoutEffect(() => {
+    const previous = equipmentQRReturn.current
+    if (!previous) return
+    if (unit) {
+      body.current?.scrollTo({ top: 0 })
+      qrBackButton.current?.focus({ preventScroll: true })
+    } else {
+      equipmentQRReturn.current = null
+      body.current?.scrollTo({ top: previous.scrollTop })
+      document.getElementById(previous.buttonId)?.focus({ preventScroll: true })
+    }
+  }, [unit])
+
   function requestClose() { if (!busy) close() }
   function backToShelfItems() {
     setUnitId(null)
@@ -108,6 +128,7 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canManag
   }
   function openAddItems() {
     if (!canManage) return
+    equipmentQRReturn.current = null
     setBulkAction(null); setSelectedKeys([])
     setStockItem(''); setDescription(''); setInventoryKind('equipment'); setConsumableAction(null)
     setAddingItems(true); setQuantity(1); setStockError(''); setSuccess(''); setAction(null); setUnitId(null); setUnitError(''); setDeleteError('')
@@ -123,6 +144,39 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canManag
   function toggleSelection(key) {
     if (selectionDisabled) return
     setSelectedKeys(previous => previous.includes(key) ? previous.filter(value => value !== key) : [...previous,key])
+  }
+  function toggleEquipmentGroup(key) {
+    setExpandedEquipmentGroups(previous => previous.includes(key)
+      ? previous.filter(groupKey => groupKey !== key)
+      : [...previous, key])
+  }
+  function openEquipmentQR(item, buttonId) {
+    equipmentQRReturn.current = { buttonId, scrollTop: body.current?.scrollTop ?? 0 }
+    setUnitId(item.id); setAction(null); setConsumableAction(null)
+  }
+  function renderEquipmentUnit(item, showName) {
+    const key = `equipment:${item.id}`
+    const buttonId = `${equipmentListId}-qr-${item.id}`
+    const name = itemName(item, shelf)
+    const reference = unitName(item)
+    const selected = selectedKeys.includes(key)
+
+    return <div key={item.id} className={selected ? 'inventory-item-selected' : ''}>
+      <span>
+        <label className="inventory-item-select">
+          {canManage && <input type="checkbox" aria-label={`Select ${reference} · ${name}`} disabled={selectionDisabled} checked={selected} onChange={() => toggleSelection(key)}/>}
+          <b>{reference}</b>
+        </label>
+        {showName && <small className="equipment-item-name">{name}</small>}
+        {item.description && <small className="item-description">{item.description}</small>}
+        <small>{item.status.replaceAll('_', ' ')} · {item.condition}</small>
+      </span>
+      <div className="unit-action-buttons">
+        <button id={buttonId} type="button" className="secondary" aria-label={`View QR for ${reference}`} disabled={busy} onClick={() => openEquipmentQR(item, buttonId)}>View QR</button>
+        {canManage && <button type="button" className="secondary" aria-label={`Move ${reference}`} disabled={busy || actionsUnavailable} onClick={() => openUnitAction('move', item)}>Move</button>}
+        {canManage && <button type="button" className="delete-unit-button" aria-label={`Delete ${reference}`} disabled={busy || actionsUnavailable || permanentDeleteRequired} onClick={() => openUnitAction('delete', item)}>Delete</button>}
+      </div>
+    </div>
   }
   function openBulkAction(type) {
     if (!canManage || busy || actionsUnavailable || !selectedCount || (type === 'delete' && permanentDeleteRequired)) return
@@ -238,7 +292,7 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canManag
     finally { setDeleting(false) }
   }
   return <div className="backdrop inventory-qr-backdrop" onClick={requestClose}><div className={'modal qr-modal inventory-qr-modal' + (!addingItems && !unit ? ' shelf-inventory-modal' : '')} role="dialog" aria-modal="true" aria-label="Inventory QR labels" onClick={event => event.stopPropagation()}>
-    <button type="button" className={unit ? 'x inventory-qr-back' : 'x'} onClick={unit ? backToShelfItems : requestClose} disabled={busy} aria-label={unit ? 'Back to shelf items' : 'Close QR labels'} title={unit ? 'Back to shelf items' : undefined}>
+    <button ref={qrBackButton} type="button" className={unit ? 'x inventory-qr-back' : 'x'} onClick={unit ? backToShelfItems : requestClose} disabled={busy} aria-label={unit ? 'Back to shelf items' : 'Close QR labels'} title={unit ? 'Back to shelf items' : undefined}>
       {unit ? <AppIcon name="back" /> : '×'}
     </button>
     <div className="inventory-qr-body" ref={body}>
@@ -296,9 +350,23 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, canManag
       </form>}
       <div className="shelf-inventory-columns"><section className="shelf-equipment-column" aria-label="Equipment"><h3>Equipment</h3>
       {!equipmentUnits.length && <p className="inventory-column-empty">No equipment.</p>}
-      <div className="equipment-label-list">{equipmentUnits.map(item => <div key={item.id} className={selectedKeys.includes(`equipment:${item.id}`) ? 'inventory-item-selected' : ''}><span><label className="inventory-item-select">{canManage && <input type="checkbox" aria-label={`Select ${unitName(item)} · ${itemName(item,shelf)}`} disabled={selectionDisabled} checked={selectedKeys.includes(`equipment:${item.id}`)} onChange={() => toggleSelection(`equipment:${item.id}`)}/>}<b>{unitName(item)}</b></label><small className="equipment-item-name">{itemName(item, shelf)}</small>{item.description && <small className="item-description">{item.description}</small>}<small>{item.status.replaceAll('_', ' ')} · {item.condition}</small></span>
-        <div className="unit-action-buttons"><button type="button" className="secondary" disabled={busy} onClick={() => { setUnitId(item.id); setAction(null); setConsumableAction(null) }}>View QR</button>{canManage && <button type="button" className="secondary" aria-label={`Move ${unitName(item)}`} disabled={busy || actionsUnavailable} onClick={() => openUnitAction('move', item)}>Move</button>}{canManage && <button type="button" className="delete-unit-button" aria-label={`Delete ${unitName(item)}`} disabled={busy || actionsUnavailable || permanentDeleteRequired} onClick={() => openUnitAction('delete', item)}>Delete</button>}</div>
-      </div>)}</div></section>
+      <div className="equipment-label-list">{equipmentGroups.map(group => {
+        if (group.units.length === 1) return renderEquipmentUnit(group.units[0], true)
+
+        const expanded = expandedEquipmentGroups.includes(group.key)
+        const groupId = `${equipmentListId}-group-${group.units[0].id}`
+        const toggleLabel = expanded ? 'Hide units' : 'View units'
+        return <article className="equipment-group" key={group.key}>
+          <div className="equipment-group-heading">
+            <span><strong>{group.name}</strong><small>{group.quantity} units</small></span>
+            <button type="button" className="secondary" aria-expanded={expanded} aria-controls={groupId}
+              aria-label={`${toggleLabel} for ${group.name}`} onClick={() => toggleEquipmentGroup(group.key)}>{toggleLabel}</button>
+          </div>
+          <div id={groupId} className="equipment-label-list equipment-group-units" hidden={!expanded}>
+            {expanded && group.units.map(item => renderEquipmentUnit(item, false))}
+          </div>
+        </article>
+      })}</div></section>
       <section className="shelf-consumable-column" aria-label="Consumables"><h3>Consumables</h3>
       {!consumableItems.length && <p className="inventory-column-empty">No consumables.</p>}
       <div className="consumable-item-list">{consumableItems.map((item,index) => <article className={'consumable-item-card' + (selectedKeys.includes(item.key) ? ' inventory-item-selected' : '')} key={item.key}><div className="consumable-item-details">
