@@ -136,6 +136,8 @@ test('role upgrades enforce checks, daily operations and inventory management wi
     await db.exec(managementUpgrade); await db.exec(managementUpgrade)
     const returnUpgrade = await file('inventory_return_shelf.sql')
     await db.exec(returnUpgrade); await db.exec(returnUpgrade)
+    const editUpgrade = await file('inventory_edit_shelf_item.sql')
+    await db.exec(editUpgrade); await db.exec(editUpgrade)
     assert.deepEqual(await counts(),beforeManagementUpgrade)
     const canManage = async lab => (await query('select inventory_can_manage_laboratory($1) as allowed',[lab])).rows[0].allowed
     const snapshot = async () => {
@@ -162,6 +164,7 @@ test('role upgrades enforce checks, daily operations and inventory management wi
     for (const [sql,args] of [
       ["select inventory_receive_categorized_items($1,'Gloves','consumable',1,'')",[computerShelf]],
       ["select inventory_update_unit($1,'under_maintenance','damaged','Operator edit')",[remainingComputerUnit]],
+      ["select inventory_edit_shelf_item($1,$2,0,1,'Operator edit','equipment',1,'')",[computerShelf,remainingComputerUnit]],
       ["select inventory_save_laboratory_shelf($1,null,'C-NEW','Injected shelf','')",[computer]],
       ['select inventory_delete_shelf($1)',[emptyShelf]],
       ["select inventory_delete_unit($1,'Operator delete')",[remainingComputerUnit]],
@@ -230,6 +233,27 @@ test('role upgrades enforce checks, daily operations and inventory management wi
     await query('select inventory_delete_shelf($1)',[emptyShelf])
     await assert.rejects(issue(computerShelf),/daily operations/)
     await assert.rejects(query('select inventory_checkout($1,$2,current_date+1)',[scienceUnit,borrower]),/daily operations/)
+    const editShelf = await scalar("select inventory_save_laboratory_shelf($1,null,'C-EDIT','Edit shelf','') as id",[computer])
+    const edit = (unit, version, originalCount, name, kind, quantity, description = '') =>
+      query('select inventory_edit_shelf_item($1,$2,$3,$4,$5,$6,$7,$8)',
+        [editShelf,unit,version,originalCount,name,kind,quantity,description])
+    await query("select inventory_receive_categorized_items($1,'Monitor','equipment',1,'Old description')",[editShelf])
+    const monitor = await unitAt(editShelf)
+    await edit(monitor,0,1,'LCD monitor','equipment',3,'Updated description')
+    const monitors = (await query("select id,item_name,description from inventory_units where shelf_id=$1 order by unit_number",[editShelf])).rows
+    assert.equal(monitors.length,3)
+    assert.deepEqual(monitors[0],{id:monitor,item_name:'LCD monitor',description:'Updated description'})
+    await assert.rejects(edit(monitor,0,1,'LCD monitor','equipment',3,'Updated description'),/item changed/)
+    await edit(monitor,1,1,'Cable covers','consumable',5)
+    assert.ok(await scalar('select retired_at as id from inventory_units where id=$1',[monitor]))
+    const stock = async () => (await query("select id,item_name,description,quantity,consumable_number from inventory_units where shelf_id=$1 and inventory_kind='consumable' and retired_at is null",[editShelf])).rows[0]
+    const beforeRename = await stock()
+    await edit(beforeRename.id,0,5,'Cable sleeves','consumable',3,'Vinyl')
+    assert.deepEqual(await stock(),{...beforeRename,item_name:'Cable sleeves',description:'Vinyl',quantity:3})
+    await assert.rejects(edit(beforeRename.id,1,5,'Cable sleeves','consumable',2),/quantity changed/)
+    await edit(beforeRename.id,1,3,'USB cables','equipment',2)
+    assert.equal(await stock(),undefined)
+    assert.equal((await query("select id from inventory_units where shelf_id=$1 and item_name='USB cables' and inventory_kind='equipment' and retired_at is null",[editShelf])).rows.length,2)
     for (const name of ['unassigned','disabled']) {
       await login(name)
       assert.equal(await canManage(science),false); assert.equal(await canOperate(science),false)

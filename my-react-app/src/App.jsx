@@ -7,7 +7,7 @@ import DetailsDialog from './DetailsDialog'
 import TableScroll from './TableScroll'
 import { fetchShelves, fetchLaboratories, fetchTransactions, fetchApprovals, isSupabaseConfigured, returnEquipment, supabase } from './lib/supabase'
 import { InventoryLabels, InventoryScanner, ReturnShelfSelect } from './InventoryQR'
-import { ItemEditDialog, ShelfDetailsDialog, ItemManagement, Reports } from './InventoryFeatures'
+import { ShelfItemEditDialog, ShelfDetailsDialog, ItemManagement, Reports } from './InventoryFeatures'
 import { activeUnits, itemLabel, itemName, shelfItems, shelfUnits, availableQuantity, inventoryCategoryTotals } from './lib/inventory'
 import { LaboratorySelector, LaboratoryManager } from './Laboratories'
 import { storedLaboratory, rememberLaboratory } from './lib/laboratories'
@@ -269,7 +269,7 @@ export default function App() {
     </section>}
     {shelfForm && canManageInventory && <ShelfDetailsDialog shelf={shelfForm} laboratoryId={scopedLaboratoryId} onClose={()=>setShelfForm(null)} onSaved={async()=>{ setQuery(''); await refreshInventory(); setShelfForm(null) }}/>}
     {!shelfForm && selectedShelf && dbShelves.some(shelf=>shelf.id===selectedShelf.id) && <InventoryLabels key={selectedShelf.id} shelf={dbShelves.find(shelf => shelf.id === selectedShelf.id)} shelves={dbShelves} close={()=>setSelectedShelf(null)} onChange={refreshInventory} onEditShelf={setShelfForm} onEditItem={setShelfItemEditor} canManage={canManageInventory} migrationRequired={migrationRequired} unitActionsRequired={unitActionsRequired} permanentDeleteRequired={permanentDeleteRequired} itemNamesRequired={itemNamesRequired} itemCategoriesRequired={itemCategoriesRequired} />}
-    {canManageInventory && shelfItemEditor && <ItemEditDialog {...shelfItemEditor} onClose={() => setShelfItemEditor(null)} onSaved={() => refreshInventory()}/>}
+    {canManageInventory && shelfItemEditor && <ShelfItemEditDialog {...shelfItemEditor} onClose={() => setShelfItemEditor(null)} onSaved={() => refreshInventory()}/>}
     {((canAccessInventory && ['Returns','Transaction History'].includes(page)) || (isSystemAdmin && page==='Admin Approvals')) && <DatabaseTable key={`${page}:${laboratoryId}`} laboratoryId={scopedLaboratoryId} page={page} onChange={refreshInventory} migrationRequired={migrationRequired} shelves={dbShelves}/>}
     </main></div>
 }

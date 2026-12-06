@@ -131,7 +131,91 @@ function InventoryItemDetails({ shelf, item, consumable, canManage, onClose, onE
   </DetailsDialog>
 }
 
-export function ItemEditDialog({ shelf, initialUnit, stockRecords, onClose, onSaved }) {
+export function ShelfItemEditDialog({ shelf, unit, quantity, onClose, onSaved }) {
+  const originalKind = isConsumableUnit(unit, shelf) ? 'consumable' : 'equipment'
+  const [name, setName] = useState(() => itemName(unit, shelf))
+  const [kind, setKind] = useState(originalKind)
+  const [count, setCount] = useState(quantity)
+  const [description, setDescription] = useState(unit.description ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const dialog = useRef(null)
+  const titleId = useId()
+  const namesId = useId()
+  const changingCategory = kind !== originalKind
+  const min = kind === 'consumable' && !changingCategory ? 0 : 1
+  const max = changingCategory ? 1000 : Math.max(1000, quantity)
+
+  useEffect(() => {
+    if (!dialog.current.open) dialog.current.showModal()
+  }, [])
+
+  async function save(event) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const { error: failure } = await supabase.rpc('inventory_edit_shelf_item', {
+        p_shelf_id: shelf.id,
+        p_unit_id: unit.id,
+        p_edit_version: unit.details_version ?? 0,
+        p_original_quantity: quantity,
+        p_item_name: name.trim(),
+        p_inventory_kind: kind,
+        p_quantity: Number(count),
+        p_description: description.trim(),
+      })
+      if (failure) throw failure
+    } catch (failure) {
+      setError(failure.code === 'PGRST202'
+        ? 'Editing item details needs the latest database update. Please contact an administrator.'
+        : failure.message)
+      setBusy(false)
+      return
+    }
+    try {
+      await onSaved()
+    } finally {
+      dialog.current?.close()
+    }
+  }
+
+  return <dialog ref={dialog} className="details-dialog inventory-edit-dialog" aria-labelledby={titleId}
+    onCancel={event => { if (busy) event.preventDefault() }} onClose={onClose}>
+    <h2 id={titleId}>Edit {itemLabel(unit, shelf)} · {itemName(unit, shelf)}</h2>
+    <form className="inventory-feature inventory-form inventory-edit-form" aria-label="Edit item" onSubmit={save}>
+      {error && <div className="connection-error inventory-edit-full-width" role="alert">{error}</div>}
+      <label className="inventory-edit-full-width">Item name
+        <input required maxLength={120} autoFocus disabled={busy} list={namesId} value={name} onChange={event => setName(event.target.value)}/>
+      </label>
+      <datalist id={namesId}>
+        {shelfItems(shelf).filter(item => item.kind === kind).map(item => <option key={item.key} value={item.name}/>)}
+      </datalist>
+      <label className="inventory-edit-full-width">Inventory category
+        <select disabled={busy} value={kind} onChange={event => setKind(event.target.value)}>
+          <option value="equipment">Equipment · QR per unit</option>
+          <option value="consumable">Consumables · QR per item</option>
+        </select>
+      </label>
+      <label className="inventory-edit-full-width">Quantity
+        <input required type="number" min={min} max={max} step="1" disabled={busy} value={count} onChange={event => setCount(event.target.value)}/>
+      </label>
+      {changingCategory && <p>Changing the category replaces the current QR label. Print the new label after saving.</p>}
+      {!changingCategory && kind === 'equipment' && Number(count) > 1 &&
+        <p>Extra units will get their own QR codes.</p>}
+      <label className="inventory-edit-full-width">Description (optional)
+        <textarea maxLength={1000} disabled={busy} value={description} onChange={event => setDescription(event.target.value)}/>
+      </label>
+      <div className="inventory-buttons inventory-edit-full-width">
+        <button className="primary" disabled={busy || !name.trim()}>{busy ? 'Saving…' : 'Save item'}</button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => dialog.current.close()}>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+}
+
+function ItemEditDialog({ shelf, initialUnit, stockRecords, onClose, onSaved }) {
   const [unit, setUnit] = useState(initialUnit)
   const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const dialog = useRef(null)

@@ -44,6 +44,7 @@ For a fresh database, run these scripts in Supabase SQL Editor in this order:
 22. `supabase/role_navigation_access.sql`
 23. `supabase/inventory_management_access.sql`
 24. `supabase/inventory_return_shelf.sql`
+25. `supabase/inventory_edit_shelf_item.sql`
 
 `schema.sql` is for a fresh database only. For an existing installation, apply missing migrations in the same order. Keep the migration files: later migrations extend earlier functions, and the upgrade tests exercise that sequence. Run account setup before the membership migration so current account permissions are applied last.
 

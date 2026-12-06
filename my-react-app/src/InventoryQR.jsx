@@ -147,6 +147,17 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
     if (selectionDisabled) return
     setSelectedKeys(previous => previous.includes(key) ? previous.filter(value => value !== key) : [...previous,key])
   }
+  function selectEquipmentGroup(keys, checked) {
+    if (selectionDisabled) return
+    setSelectedKeys(previous => {
+      const selection = new Set(previous)
+      for (const key of keys) {
+        if (checked) selection.add(key)
+        else selection.delete(key)
+      }
+      return [...selection]
+    })
+  }
   function toggleEquipmentGroup(key) {
     setExpandedEquipmentGroups(previous => previous.includes(key)
       ? previous.filter(groupKey => groupKey !== key)
@@ -188,9 +199,9 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
     body.current?.scrollTo({ top:0 })
   }
   function editSelectedItem() {
-    const stockRecords = selectedConsumables[0]?.units ?? []
-    const initialUnit = selectedEquipment[0] ?? stockRecords[0]
-    onEditItem({ shelf, initialUnit, stockRecords })
+    const consumable = selectedConsumables[0]
+    const unit = selectedEquipment[0] ?? consumable?.units[0]
+    onEditItem({ shelf, unit, quantity: consumable?.quantity ?? 1 })
   }
   async function saveBulkAction(event) {
     event.preventDefault()
@@ -365,9 +376,21 @@ export function InventoryLabels({ shelf, shelves = [], close, onChange, onEditSh
         const expanded = expandedEquipmentGroups.includes(group.key)
         const groupId = `${equipmentListId}-group-${group.units[0].id}`
         const toggleLabel = expanded ? 'Hide units' : 'View units'
+        const groupKeys = group.units.map(item => `equipment:${item.id}`)
+        const selectedInGroup = groupKeys.filter(key => selectedKeys.includes(key)).length
+        const groupSelected = selectedInGroup === groupKeys.length
         return <article className="equipment-group" key={group.key}>
-          <div className="equipment-group-heading">
-            <span><strong>{group.name}</strong><small>{group.quantity} units</small></span>
+          <div className={'equipment-group-heading' + (groupSelected ? ' inventory-item-selected' : '')}>
+            <span>
+              <label className="inventory-item-select">
+                {canManage && <input type="checkbox" aria-label={`Select all units in ${group.name}`}
+                  ref={checkbox => { if (checkbox) checkbox.indeterminate = selectedInGroup > 0 && !groupSelected }}
+                  disabled={selectionDisabled} checked={groupSelected}
+                  onChange={event => selectEquipmentGroup(groupKeys, event.target.checked)}/>}
+                <b>{group.name}</b>
+              </label>
+              <small>{group.quantity} units</small>
+            </span>
             <button type="button" className="secondary" aria-expanded={expanded} aria-controls={groupId}
               aria-label={`${toggleLabel} for ${group.name}`} onClick={() => toggleEquipmentGroup(group.key)}>{toggleLabel}</button>
           </div>
