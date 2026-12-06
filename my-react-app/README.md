@@ -43,6 +43,7 @@ For a fresh database, run these scripts in Supabase SQL Editor in this order:
 21. `supabase/atomic_registration.sql`
 22. `supabase/role_navigation_access.sql`
 23. `supabase/inventory_management_access.sql`
+24. `supabase/inventory_return_shelf.sql`
 
 `schema.sql` is for a fresh database only. For an existing installation, apply missing migrations in the same order. Keep the migration files: later migrations extend earlier functions, and the upgrade tests exercise that sequence. Run account setup before the membership migration so current account permissions are applied last.
 
@@ -88,7 +89,9 @@ The page shows whether the email was verified and explains that administrator ap
 | Laboratory Admin | Assigned laboratories | Dashboard, Shelves, Equipment and Consumables, Inventory Checks, Scan QR, Returns, Transaction History, Reports |
 | Laboratory Operator | Assigned laboratories | Dashboard, Shelves, Equipment and Consumables, Scan QR, Returns, Transaction History, Reports |
 
-Navigation follows the membership in the selected laboratory. Empty menu sections are hidden, and a page that is no longer permitted falls back to Dashboard. Unassigned accounts see Dashboard with an assignment notice. Apply `role_navigation_access.sql` after the registration upgrade, then `inventory_management_access.sql`. Only the assigned Laboratory Admin can read/save inventory checks. Assigned Laboratory Admins and Operators can borrow, return, reconcile returns, or issue consumables. System Admins and assigned Laboratory Admins can add, edit, receive, move, and delete inventory and shelves; Operators have read-only inventory lists, QR labels/downloads, and reports alongside their daily operations. System Admin access to every laboratory does not grant inventory-check or daily-operation access. Shelf-popup return actions follow the same daily-operation permission.
+Navigation follows the membership in the selected laboratory. Empty menu sections are hidden, and a page that is no longer permitted falls back to Dashboard. Unassigned accounts see Dashboard with an assignment notice. Apply `role_navigation_access.sql` after the registration upgrade, then `inventory_management_access.sql`. Only the assigned Laboratory Admin can read/save inventory checks. Assigned Laboratory Admins and Operators can borrow, return, reconcile returns, or issue consumables. System Admins and assigned Laboratory Admins can add, edit, receive, move, and delete inventory and shelves. Operators have read-only inventory lists, QR labels/downloads, and reports alongside their daily operations. System Admin access to every laboratory does not grant inventory-check or daily-operation access.
+
+Apply `inventory_return_shelf.sql` before deploying shelf placement for returns. Borrowed equipment is tracked in **Returns** and excluded from the shelf item list and on-shelf totals. Use **Returns** or **Scan QR** to record the condition and choose an active shelf in the same laboratory. The database places the equipment on the chosen shelf when the last open loan closes. Its equipment number may change when it moves, and its permanent ID and QR remain valid.
 
 The management upgrade blocks Operator writes through table policies and management RPCs, including bulk actions. Guarded daily-operation RPCs validate and lock the caller's laboratory permission before changing stock and loan records. Direct loan writes are disabled. Equipment is borrowed through checkout; issuing stock is limited to consumables. This preserves stock/history updates without granting Operators general inventory-editing permissions. Existing records, roles, and assignments are not changed by the upgrade.
 

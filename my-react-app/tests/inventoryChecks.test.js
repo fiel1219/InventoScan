@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
-import { canCheckInventory, checkSubmission, inspectionItems, loadInventoryChecks } from '../src/lib/inventoryChecks.js'
+import { canCheckInventory, checkSubmission, inspectionItems, loadInventoryChecks, loadShelfCheckStatuses } from '../src/lib/inventoryChecks.js'
 
 test('inventory checks allow only the active assigned Laboratory Admin', () => {
   const memberships = [{user_id:'u', laboratory_id:'science', role:'Laboratory Admin'}]
@@ -35,17 +35,57 @@ test('inspection rows include borrowed and missing stock as skipped and require 
   assert.equal(payload.find(item=>item.unit_id==='stock').condition,'')
 })
 
-test('check history scopes laboratory and shelf, and handles missing migrations separately from access errors', async () => {
+test('check history scopes laboratory, shelf, and calendar month, and distinguishes setup and access errors', async () => {
   const filters=[]
   const client=result=>({from(table){
     assert.equal(table,'inventory_checks')
-    return {select(){return this},eq(...args){filters.push(args);return this},order(){return this},limit(count){assert.equal(count,10);return Promise.resolve(result)}}
+    return {
+      select(){return this},
+      eq(...args){filters.push(['eq',...args]);return this},
+      neq(column,value){assert.deepEqual([column,value],['result','pending']);return this},
+      gte(...args){filters.push(['gte',...args]);return this},
+      lt(...args){filters.push(['lt',...args]);return this},
+      order(){return this},
+      limit(count){assert.equal(count,10);return Promise.resolve(result)},
+    }
   }})
-  await loadInventoryChecks(client({data:[]}), 'lab','shelf')
-  assert.deepEqual(filters,[['laboratory_id','lab'],['shelf_id_snapshot','shelf']])
+  await loadInventoryChecks(client({data:[]}), 'lab','shelf','2026-12')
+  assert.deepEqual(filters,[
+    ['eq','laboratory_id','lab'],
+    ['eq','shelf_id_snapshot','shelf'],
+    ['gte','checked_at',new Date(2026,11,1).toISOString()],
+    ['lt','checked_at',new Date(2027,0,1).toISOString()],
+  ])
   assert.equal((await loadInventoryChecks(client({error:{code:'42703'}}),'lab')).setupRequired,true)
   const error={code:'42501',message:'Denied'}
   assert.equal((await loadInventoryChecks(client({error}),'lab')).error,error)
+})
+
+test('shelf status finds the latest completed check even beyond the first page of the month', async () => {
+  const checks = [
+    { shelf_id_snapshot: 'busy', checked_at: '2026-11-30', result: 'pending' },
+    ...Array.from({ length: 499 }, () => ({ shelf_id_snapshot: 'busy', checked_at: '2026-11-29', result: 'issues_found' })),
+    { shelf_id_snapshot: 'quiet', checked_at: '2026-11-10', result: 'complete' },
+    { shelf_id_snapshot: 'busy', checked_at: '2026-11-03', result: 'good' },
+    { shelf_id_snapshot: 'pending-only', checked_at: '2026-11-02', result: 'pending' },
+  ]
+  const client = { from(table) {
+    assert.equal(table, 'inventory_checks')
+    const order = []
+    return {
+      select(columns) { assert.equal(columns, 'shelf_id_snapshot,checked_at,result'); return this },
+      eq(column, value) { assert.deepEqual([column, value], ['laboratory_id', 'lab']); return this },
+      gte(column, value) { assert.deepEqual([column, value], ['checked_at', new Date(2026, 10, 1).toISOString()]); return this },
+      lt(column, value) { assert.deepEqual([column, value], ['checked_at', new Date(2026, 11, 1).toISOString()]); return this },
+      order(...args) { order.push(args); return this },
+      range(start, end) {
+        assert.deepEqual(order, [['checked_at', { ascending: false }], ['id', undefined]])
+        return Promise.resolve({ data: checks.slice(start, end + 1) })
+      },
+    }
+  } }
+  const { data } = await loadShelfCheckStatuses(client, 'lab', '2026-11')
+  assert.deepEqual([...data], [['busy', '2026-11-29'], ['quiet', '2026-11-10']])
 })
 
 test('shelf checks enforce laboratory roles, save all results atomically, preserve quantities and history, and reject stale reviews', async () => {

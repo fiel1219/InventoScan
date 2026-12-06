@@ -3,6 +3,19 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { loadTransactions } from '../src/lib/inventoryData.js'
+import { shelfUnits, stockQuantity } from '../src/lib/inventory.js'
+
+test('on-shelf stock excludes checked-out and retired equipment', () => {
+  const shelf = { inventory_units: [
+    { id: 'on-loan', status: 'borrowed', inventory_kind: 'equipment' },
+    { id: 'on-shelf', status: 'under_maintenance', inventory_kind: 'equipment' },
+    { id: 'retired', status: 'available', retired_at: '2026-01-01', inventory_kind: 'equipment' },
+    { id: 'stock', status: 'available', inventory_kind: 'consumable', quantity: 12 },
+  ] }
+  const inventory_units = shelfUnits(shelf)
+  assert.deepEqual(inventory_units.map(unit => unit.id), ['on-shelf', 'stock'])
+  assert.equal(stockQuantity({ ...shelf, inventory_units }), 13)
+})
 
 test('Returns loads old active loans even when history exceeds the API page limit', async () => {
   const records = Array.from({ length: 1501 }, (_, index) => ({ id: index, returned_at: index === 1500 ? null : '2026-01-01' }))

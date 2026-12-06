@@ -121,6 +121,9 @@ test('role upgrades enforce checks, daily operations and inventory management wi
     // Upgrade to management-only inventory writes, with daily backup for Lab Admins.
     await login('system')
     const emptyShelf = await scalar("select inventory_save_laboratory_shelf($1,null,'C-EMPTY','Empty shelf','') as id",[computer])
+    const returnShelf = await scalar("select inventory_save_laboratory_shelf($1,null,'C-RETURN','Return shelf','') as id",[computer])
+    const missingShelf = await scalar('select gen_random_uuid() as id')
+    await query("select inventory_receive_categorized_items($1,'Monitor','equipment',2,'')",[returnShelf])
     const foreignLab = await scalar("select inventory_save_laboratory(null,'Unassigned lab','') as id")
     const foreignShelf = await scalar("select inventory_save_laboratory_shelf($1,null,'F-01','Foreign shelf','') as id",[foreignLab])
     await query("select inventory_receive_categorized_items($1,'Monitor','equipment',1,'')",[foreignShelf])
@@ -131,6 +134,8 @@ test('role upgrades enforce checks, daily operations and inventory management wi
     const beforeManagementUpgrade = await counts()
     const managementUpgrade = await file('inventory_management_access.sql')
     await db.exec(managementUpgrade); await db.exec(managementUpgrade)
+    const returnUpgrade = await file('inventory_return_shelf.sql')
+    await db.exec(returnUpgrade); await db.exec(returnUpgrade)
     assert.deepEqual(await counts(),beforeManagementUpgrade)
     const canManage = async lab => (await query('select inventory_can_manage_laboratory($1) as allowed',[lab])).rows[0].allowed
     const snapshot = async () => {
@@ -171,8 +176,38 @@ test('role upgrades enforce checks, daily operations and inventory management wi
     // Read-only inventory still supports complete borrowing, return and issue flows.
     await query('select inventory_checkout($1,$2,current_date+1)',[remainingComputerUnit,borrower])
     const operatorLoan = await scalar('select id from transactions where unit_id=$1',[remainingComputerUnit])
-    await query("select inventory_return($1,'damaged')",[operatorLoan])
-    assert.equal((await query('select status from inventory_units where id=$1',[remainingComputerUnit])).rows[0].status,'under_maintenance')
+    const returnTo = (loan, destination) => scalar("select inventory_return($1,'damaged',$2) as id",[loan,destination])
+    const equipmentState = async () => (await query('select shelf_id,unit_number,status,condition from inventory_units where id=$1',[remainingComputerUnit])).rows[0]
+    const checkoutState = await equipmentState()
+    assert.equal(checkoutState.status,'borrowed')
+    for (const invalid of [scienceShelf,missingShelf,foreignShelf]) {
+      await assert.rejects(returnTo(operatorLoan,invalid),/active return shelf in this laboratory/)
+    }
+    await login('system')
+    await assert.rejects(returnTo(operatorLoan,returnShelf),/daily operations/)
+    await login('staff')
+    assert.deepEqual(await equipmentState(),checkoutState)
+    assert.equal(await scalar('select returned_at as id from transactions where id=$1',[operatorLoan]),null)
+    await db.exec('reset role')
+    const finalLoan = await scalar('insert into transactions(unit_id,borrower_id,expected_return_at) values($1,$2,current_date+1) returning id',[remainingComputerUnit,borrower])
+    await login('staff')
+    assert.equal(await returnTo(operatorLoan,emptyShelf),false)
+    assert.equal((await equipmentState()).shelf_id,computerShelf)
+    assert.equal((await equipmentState()).status,'borrowed')
+    assert.equal(await returnTo(finalLoan,returnShelf),true)
+    assert.deepEqual(await equipmentState(),{shelf_id:returnShelf,unit_number:3,status:'under_maintenance',condition:'damaged'})
+    await assert.rejects(returnTo(finalLoan,emptyShelf),/already returned/)
+    const checkout = (await query('select checkout_shelf_code,checkout_unit_number from transactions where id=$1',[finalLoan])).rows[0]
+    assert.deepEqual(checkout,{checkout_shelf_code:'C-01',checkout_unit_number:checkoutState.unit_number})
+    const movement = (await query("select shelf_id,unit_number,direction from stock_movements where unit_id=$1 and reason='Return'",[remainingComputerUnit])).rows
+    assert.deepEqual(movement,[{shelf_id:returnShelf,unit_number:3,direction:'in'}])
+
+    const staleUnit = await unitAt(returnShelf)
+    await db.exec('reset role')
+    await query("update inventory_units set status='borrowed' where id=$1",[staleUnit])
+    await login('staff')
+    assert.equal(await scalar("select inventory_reconcile_return($1,'good','Physically confirmed',$2) as id",[staleUnit,computerShelf]),true)
+    assert.equal(await scalar('select shelf_id as id from inventory_units where id=$1',[staleUnit]),computerShelf)
     await issue(computerShelf)
     assert.equal((await query("select quantity from inventory_units where shelf_id=$1 and item_name='Gloves'",[computerShelf])).rows[0].quantity,6)
     await issue(computerShelf,'inventory_item_stock_move')
@@ -202,5 +237,6 @@ test('role upgrades enforce checks, daily operations and inventory management wi
     }
     await db.exec('reset role; set role anon')
     await assert.rejects(query('select inventory_can_operate_laboratory($1)',[science]), /permission denied/)
+    await assert.rejects(returnTo(finalLoan,returnShelf),/permission denied/)
   } finally { await db.close() }
 })

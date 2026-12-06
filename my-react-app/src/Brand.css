@@ -85,18 +85,7 @@
   color: var(--theme-muted);
 }
 
-.stat .c0 {
-  background: var(--brand-soft-yellow);
-  color: var(--brand-link);
-}
-
-.stat .c2 {
-  background: var(--brand-soft-yellow);
-  color: var(--brand-link);
-}
-
 .primary:hover:not(:disabled),
-.cardhead .shelf-add-button:hover:not(:disabled),
 .inventory-feature .cardhead button.primary:hover:not(:disabled) {
   background: var(--brand-primary-hover);
   color: var(--brand-primary-text);

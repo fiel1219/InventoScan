@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import BrandLogo from './BrandLogo'
 import { emailConfirmationUrl, verifyEmailConfirmation } from './lib/emailConfirmation'
+import './DemoLogin.css'
 import './EmailConfirmation.css'
 
 const url = import.meta.env.VITE_SUPABASE_URL
@@ -66,11 +67,14 @@ export default function EmailConfirmation({ callback }) {
   const canResend = confirmationClient && !['checking', 'confirmed'].includes(status)
 
   return (
-    <main className="login-screen">
+    <main className="login-screen auth-screen">
       <section className="login-card email-confirmation" aria-labelledby="confirmation-title">
         <div className="login-brand">
           <BrandLogo className="login-logo" />
-          <strong className="login-brand-name">VSU InventoScan</strong>
+          <div>
+            <strong className="login-brand-name">VSU InventoScan</strong>
+            <p className="eyebrow">INVENTORY SYSTEM</p>
+          </div>
         </div>
         <div role="status">
           <h1 id="confirmation-title">{title}</h1>
@@ -82,7 +86,7 @@ export default function EmailConfirmation({ callback }) {
               Email address
               <input name="email" type="email" autoComplete="username" required disabled={sending} />
             </label>
-            <button type="submit" className="confirmation-button" disabled={sending}>
+            <button type="submit" className="confirmation-button login-button" disabled={sending}>
               {sending ? 'Sending…' : 'Send a new link'}
             </button>
             {notice && <p className="confirmation-notice" role="status">{notice}</p>}
@@ -90,7 +94,7 @@ export default function EmailConfirmation({ callback }) {
           </form>
         )}
         {status !== 'checking' && (
-          <a className={canResend ? 'confirmation-back' : 'confirmation-button'} href="/">
+          <a className={canResend ? 'confirmation-back auth-link' : 'confirmation-button login-button'} href="/">
             Back to sign in
           </a>
         )}

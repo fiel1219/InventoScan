@@ -115,7 +115,7 @@ export default function AuthGate() {
         <button className="primary login-button" disabled={!supabase}>{signingIn ? 'Please wait…' : registering ? 'Request operator access' : 'Sign in to VSU InventoScan'}</button>
         <button type="button" className="auth-switch" onClick={() => { setRegistering(!registering); setShowPassword(false); setError('') }}>{registering ? 'Back to sign in' : 'Create an account'}</button>
       </fieldset>
-      {!registering && <a className="resend-confirmation-link" href={emailConfirmationPath}>Resend confirmation email</a>}
+      {!registering && <a className="auth-link" href={emailConfirmationPath}>Resend confirmation email</a>}
     </form>
   </div></div>
 }

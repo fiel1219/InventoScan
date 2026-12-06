@@ -3,12 +3,14 @@ import { fetchUsers, supabase } from './lib/supabase'
 import { filterUsers, laboratoryRoles, loadUserLaboratories } from './lib/userLaboratories'
 import './Users.css'
 import TableScroll from './TableScroll'
+import DetailsDialog from './DetailsDialog'
 
 export default function Users({ laboratories, laboratorySetupRequired, onAccountChange, currentUser }) {
   const [users, setUsers] = useState([]), [assignments, setAssignments] = useState([])
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [success, setSuccess] = useState('')
   const [setupRequired, setSetupRequired] = useState(false)
   const [query, setQuery] = useState(''), [role, setRole] = useState('All'), [laboratory, setLaboratory] = useState('')
+  const [detailsId, setDetailsId] = useState(null)
   const [editing, setEditing] = useState(null), [systemRole, setSystemRole] = useState('Operator'), [draft, setDraft] = useState([])
   const [busy, setBusy] = useState(false), [saveError, setSaveError] = useState('')
   const [reload, setReload] = useState(0)
@@ -46,13 +48,25 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
   const deletionBlocked = user => user.id === currentUser?.id ? 'You cannot delete your own signed-in account.'
     : user.role === 'Admin' && user.status === 'active' && activeAdmins <= 1 ? 'Keep at least one active System Admin.' : ''
   const visible = filterUsers(users, assignments, query, role, laboratory)
+  const details = users.find(user => user.id === detailsId)
+  const rolesDisabled = busy || setupRequired || laboratorySetupRequired
   const shownAssignments = systemRole === 'Admin'
     ? assignments.filter(row => row.user_id === editing?.id).map(({ laboratory_id, role }) => ({ laboratory_id, role }))
     : draft
   const name = id => laboratories.find(lab => lab.id === id)?.name || 'Unavailable laboratory'
+  function membershipDetails(user) {
+    const memberships = assignments.filter(row => row.user_id === user.id)
+    return <div className="user-memberships">
+      {user.role === 'Admin' ? <span>All laboratories</span> : memberships.length ? memberships.map(row =>
+        <div key={row.laboratory_id}><b>{name(row.laboratory_id)}</b><span>{row.role}</span></div>) : <span>Unassigned</span>}
+    </div>
+  }
   function open(user) {
     setEditing(user); setSystemRole(user.role); setDraft(assignments.filter(row => row.user_id === user.id).map(({ laboratory_id, role }) => ({ laboratory_id, role })))
     setSaveError(''); setSuccess('')
+  }
+  function openDelete(user) {
+    setDeleting(user); setConfirmationEmail(''); setDeleteError(''); setSuccess('')
   }
   function update(index, field, value) { setDraft(rows => rows.map((row, i) => i === index ? { ...row, [field]: value } : row)) }
   async function deleteAccount(event) {
@@ -84,7 +98,7 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
     } catch (failure) { setSaveError(failure.code === 'PGRST202' ? 'User assignments need a system update. Please contact an administrator.' : failure.message) }
     finally { setBusy(false) }
   }
-  return <section className="card page users-page table-page">
+  return <><section className="card page users-page table-page">
     <div className="cardhead"><div><h2>Users</h2><p>Manage accounts and assign laboratory roles.</p></div><span className="badge">{visible.length} users</span></div>
     {(setupRequired || laboratorySetupRequired) && <p role="status" className="connection-error">Laboratory assignments need a system update. Existing accounts are available to view.</p>}
     {error && <div role="alert" className="connection-error">{error} <button type="button" className="secondary" onClick={() => { setLoading(true); setError(''); setReload(value => value + 1) }}>Retry</button></div>}
@@ -95,11 +109,44 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
       <label>Laboratory<select aria-label="Laboratory filter" value={laboratory} onChange={event => setLaboratory(event.target.value)}><option value="">All laboratories</option>{laboratories.map(lab => <option key={lab.id} value={lab.id}>{lab.name}</option>)}</select></label>
     </div>
     {loading ? <p role="status">Loading users…</p> : !error && <>
-      {!visible.length ? <div className="empty">No users match these filters.</div> : <TableScroll label="User accounts"><table><thead><tr><th>NAME</th><th>EMAIL</th><th>SYSTEM ROLE</th><th>LABORATORY / ROLE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>{visible.map(user => {
-        const memberships = assignments.filter(row => row.user_id === user.id)
-        return <tr key={user.id}><td><b>{user.full_name}</b></td><td>{user.email}</td><td>{user.role === 'Admin' ? <span className="badge">System Admin</span> : '—'}</td><td><div className="user-memberships">{user.role === 'Admin' ? <span>All laboratories</span> : memberships.length ? memberships.map(row => <div key={row.laboratory_id}><b>{name(row.laboratory_id)}</b><span>{row.role}</span></div>) : <span>Unassigned</span>}</div></td><td>{user.status}</td><td><div className="user-row-actions"><button type="button" className="secondary" disabled={busy || setupRequired || laboratorySetupRequired} onClick={() => open(user)} aria-label={`Manage assignments for ${user.full_name}`}>Manage roles</button><button type="button" className="user-delete-button" disabled={busy || !!deletionBlocked(user)} title={deletionBlocked(user) || undefined} aria-label={`Delete account for ${user.full_name}`} onClick={() => { setDeleting(user); setConfirmationEmail(''); setDeleteError(''); setSuccess('') }}>Delete account</button></div></td></tr>
-      })}</tbody></table></TableScroll>}
+      {!visible.length ? <div className="empty">No users match these filters.</div> : <TableScroll className="mobile-summary-table" label="User accounts">
+        <table><thead><tr><th>NAME</th><th>EMAIL</th><th className="desktop-table-column">SYSTEM ROLE</th>
+          <th className="desktop-table-column">LABORATORY / ROLE</th><th className="desktop-table-column">STATUS</th>
+          <th className="desktop-table-column">ACTION</th><th className="mobile-table-column">DETAILS</th></tr></thead>
+          <tbody>{visible.map(user => <tr key={user.id}>
+            <td><b>{user.full_name}</b></td><td>{user.email}</td>
+            <td className="desktop-table-column">{user.role === 'Admin' ? <span className="badge">System Admin</span> : '—'}</td>
+            <td className="desktop-table-column">{membershipDetails(user)}</td>
+            <td className="desktop-table-column">{user.status}</td>
+            <td className="desktop-table-column"><div className="user-row-actions">
+              <button type="button" className="secondary" disabled={rolesDisabled} onClick={() => open(user)} aria-label={`Manage assignments for ${user.full_name}`}>Manage roles</button>
+              <button type="button" className="user-delete-button" disabled={busy || !!deletionBlocked(user)} title={deletionBlocked(user) || undefined}
+                aria-label={`Delete account for ${user.full_name}`} onClick={() => openDelete(user)}>Delete account</button>
+            </div></td>
+            <td className="mobile-table-column"><button type="button" className="secondary" aria-haspopup="dialog"
+              aria-label={`Account details for ${user.full_name}`} onClick={() => setDetailsId(user.id)}>Details</button></td>
+          </tr>)}</tbody>
+        </table>
+      </TableScroll>}
     </>}
+    </section>
+    {details && <DetailsDialog title="User details" actions={<>
+      <button type="submit" value="manage" className="secondary" disabled={rolesDisabled}>Manage roles</button>
+      <button type="submit" value="delete" className="user-delete-button" disabled={busy || !!deletionBlocked(details)}
+        title={deletionBlocked(details) || undefined}>Delete account</button>
+    </>} onClose={action => {
+      setDetailsId(null)
+      if (action === 'manage' && !rolesDisabled) open(details)
+      if (action === 'delete' && !busy && !deletionBlocked(details)) openDelete(details)
+    }}>
+      <dl>
+        <div><dt>Name</dt><dd>{details.full_name}</dd></div>
+        <div><dt>Email</dt><dd>{details.email}</dd></div>
+        <div><dt>System role</dt><dd>{details.role === 'Admin' ? 'System Admin' : 'Laboratory member'}</dd></div>
+        <div><dt>Status</dt><dd>{details.status}</dd></div>
+        <div><dt>Laboratory / role</dt><dd>{membershipDetails(details)}</dd></div>
+      </dl>
+    </DetailsDialog>}
     {editing && <div className="modal-backdrop"><form id="user-assignment-dialog" className="user-assignment-dialog" role="dialog" aria-modal="true" aria-labelledby="user-assignment-title" onSubmit={save}>
       <h2 id="user-assignment-title">Manage roles</h2><p>{editing.full_name} · {editing.email}</p>
       <label>System role<select aria-label="System role" value={systemRole} disabled={busy} onChange={event => { setSystemRole(event.target.value); setSaveError('') }}><option value="Operator">Laboratory member</option><option value="Admin">System Admin</option></select></label>
@@ -125,5 +172,5 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
       {deleteError && <p role="alert" className="connection-error">{deleteError}</p>}
       <div className="user-assignment-actions"><button type="button" className="secondary" disabled={busy} onClick={() => setDeleting(null)}>Cancel</button><button type="submit" className="user-delete-button" disabled={busy || confirmationEmail.trim().toLowerCase() !== deleting.email.toLowerCase()}>{busy ? 'Deleting…' : 'Delete account permanently'}</button></div>
     </form></div>}
-  </section>
+  </>
 }

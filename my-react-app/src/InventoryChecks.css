@@ -1,21 +1,96 @@
-.check-shelf-picker {
-  display: flex;
-  align-items: end;
+.check-page-heading {
+  align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin: 20px 0;
 }
 
-.check-shelf-picker>label {
-  display: grid;
+.check-month-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  flex: 1;
-  min-width: 180px;
-  font-size: 12px;
-  color: var(--theme-muted, #555d73);
+  margin-inline-start: auto;
+  color: var(--theme-text, #1f3628);
+  font-size: var(--desktop-text-body, 14px);
 }
 
-.check-shelf-picker select,
+.check-month-picker input {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--theme-border, #dce1eb);
+  border-radius: 7px;
+  background: var(--theme-surface, #fff);
+  color: inherit;
+  font: inherit;
+}
+
+.check-shelf-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 144px;
+  background: var(--theme-surface, #fff);
+  color: var(--theme-text, #1f3628);
+  font: inherit;
+  font-size: var(--desktop-text-body, 14px);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.check-shelf-card[data-status="checked"] {
+  background: #174b35;
+  border-color: #76bb95;
+  color: #f2fff7;
+}
+
+.check-shelf-card[data-status="unchecked"] {
+  background: #532932;
+  border-color: #dc939f;
+  color: #fff3f5;
+}
+
+.check-shelf-card:is(:hover, [aria-expanded="true"], :focus-visible):not(:disabled) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.check-shelf-card > strong {
+  margin-top: 8px;
+  font-size: var(--desktop-text-subheading, 16px);
+}
+
+.check-shelf-status {
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: var(--desktop-text-small, 12px);
+  font-weight: 600;
+}
+
+.check-shelf-date {
+  margin-top: 4px;
+  font-size: var(--desktop-text-small, 12px);
+}
+
+.check-shelf-details {
+  border-top: 1px solid var(--theme-border, #e4e7f0);
+  margin-top: 28px;
+  padding-top: 20px;
+  scroll-margin-top: 20px;
+}
+
+.check-shelf-details > form {
+  margin-top: 20px;
+}
+
+.check-shelf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .check-note input,
 .check-comments textarea {
   border: 1px solid var(--theme-border, #dce1eb);
@@ -39,13 +114,13 @@
 
 .check-progress h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--desktop-text-subheading, 16px);
 }
 
 .check-progress span,
 .check-help,
 .check-save>span {
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   color: var(--theme-muted, #737b91);
   line-height: 1.6;
 }
@@ -73,13 +148,13 @@
 }
 
 .check-item-info b {
-  font-size: 14px;
+  font-size: var(--desktop-text-body, 14px);
 }
 
 .check-item-info span,
 .check-item-info small,
 .check-item-info p {
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   color: var(--theme-muted, #737b91);
   margin: 0;
   line-height: 1.5;
@@ -101,7 +176,7 @@
 .check-item legend,
 .check-note,
 .check-comments {
-  font-size: 11px;
+  font-size: var(--desktop-text-small, 11px);
   color: var(--theme-muted, #555d73);
 }
 
@@ -122,7 +197,7 @@
   padding: 10px;
   border: 1px solid var(--theme-border, #dce1eb);
   border-radius: 7px;
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   cursor: pointer;
 }
 
@@ -154,7 +229,7 @@
 }
 
 .check-skip-reason {
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   color: var(--theme-muted, #737b91);
   align-self: center;
   line-height: 1.6;
@@ -185,12 +260,12 @@
 }
 
 .check-history h3 {
-  font-size: 15px;
+  font-size: var(--desktop-text-subheading, 15px);
   margin: 0 0 12px;
 }
 
 .check-history>p {
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   color: var(--theme-muted, #737b91);
 }
 
@@ -199,7 +274,7 @@
   border-radius: 8px;
   margin-top: 10px;
   padding: 14px;
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
 }
 
 .check-history summary {
@@ -240,10 +315,6 @@
     gap: 16px;
   }
 
-  .check-shelf-picker>label {
-    width: 100%;
-  }
-
   .check-save>button {
     width: 100%;
   }
@@ -258,11 +329,11 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 16px;
+  font-size: var(--desktop-text-subheading, 16px);
 }
 
 .check-category>h3>span {
-  font-size: 11px;
+  font-size: var(--desktop-text-small, 11px);
   font-weight: 400;
   color: var(--theme-muted, #737b91);
 }
@@ -291,7 +362,7 @@
 .check-count>label {
   display: grid;
   gap: 7px;
-  font-size: 11px;
+  font-size: var(--desktop-text-small, 11px);
   color: var(--theme-muted, #555d73);
 }
 
@@ -308,7 +379,7 @@
 
 .check-count p {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--desktop-text-body, 12px);
   line-height: 1.5;
 }
 
