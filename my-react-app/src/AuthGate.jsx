@@ -78,15 +78,15 @@ export default function AuthGate() {
     } catch (failure) { setError(failure.message) } finally { registrationInProgress.current = false; setSigningIn(false) }
   }
 
-  if (loading) return <div className="login-screen auth-screen"><LoadingIndicator label="Connecting securely…" /></div>
-  if (session) return <App />
-  return <div className="login-screen auth-screen"><div className="login-card">
+  if (session && !loading) return <App />
+  const busy = loading || signingIn
+  return <div className="login-screen auth-screen"><div className="login-card" inert={busy}>
     <form onSubmit={registering ? register : event => { event.preventDefault(); signIn({ email, password }) }}>
       <div className="login-brand"><BrandLogo className="login-logo"/><div><strong className="login-brand-name">VSU InventoScan</strong><p className="eyebrow">INVENTORY SYSTEM</p></div></div>
       <h2>{registering ? 'Create an account' : 'Welcome back'}</h2>
       <p>{registering ? 'Request access to continue.' : 'Sign in to continue.'}</p>
       {error && <div className="login-error" role="alert">{error}</div>}
-      <fieldset className="login-fields" disabled={signingIn}>
+      <fieldset className="login-fields" disabled={busy}>
         {registering && <label>Full name<input value={fullName} onChange={event => setFullName(event.target.value)} required /></label>}
         <label>Email address<input type="email" autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} required /></label>
         <div className="password-field">
@@ -116,8 +116,9 @@ export default function AuthGate() {
         <button className="primary login-button" disabled={!supabase}>{registering ? 'Request operator access' : 'Sign in to VSU InventoScan'}</button>
         <button type="button" className="auth-switch" onClick={() => { setRegistering(!registering); setShowPassword(false); setError('') }}>{registering ? 'Back to sign in' : 'Create an account'}</button>
       </fieldset>
-      {signingIn && <LoadingIndicator label={registering ? 'Submitting your request…' : 'Signing in…'} />}
       {!registering && <a className="auth-link" href={emailConfirmationPath}>Resend confirmation email</a>}
     </form>
-  </div></div>
+  </div>
+    {busy && <LoadingIndicator label={loading ? 'Connecting securely…' : registering ? 'Submitting your request…' : 'Signing in…'} />}
+  </div>
 }
