@@ -24,7 +24,7 @@ const screen = createElement(
 )
 root.render(
   <StrictMode>
-    <Suspense fallback={<LoadingIndicator label="Loading InventoScan…" fullscreen />}>
+    <Suspense fallback={<LoadingIndicator label="Loading InventoScan…" />}>
       {screen}
     </Suspense>
   </StrictMode>
