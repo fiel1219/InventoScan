@@ -210,7 +210,7 @@ export default function App() {
       if(!await refreshInventory(nextId))throw new Error('Changes were saved, but inventory could not be refreshed. Refresh the page.')
     }}/>}
     <main key={laboratoryId || 'no-laboratory'} className={[compactPage && 'compact-page', shelvesPage && 'shelves-layout', tablePage && 'table-layout'].filter(Boolean).join(' ') || undefined}>
-    <header className={hidePageHeader ? 'inventory-page-header' : page === 'Dashboard' ? 'dashboard-page-header' : undefined}>
+    <header className={hidePageHeader ? 'inventory-page-header' : ['Dashboard', 'Scan QR'].includes(page) ? 'page-header-start' : undefined}>
       <button ref={navigationToggle} className="mobile" aria-label={mobile ? 'Close navigation' : 'Open navigation'} aria-expanded={mobile} aria-controls="app-sidebar" onClick={()=>setMobile(!mobile)}>☰</button>
       {!hidePageHeader && <div><h1>{page}</h1><p>{isSupabaseConfigured ? selectedLaboratory?.name || 'Laboratory inventory' : 'Connection setup required'}</p></div>}
     </header>
