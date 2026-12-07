@@ -5,6 +5,7 @@ import { registerAccount } from './lib/registration'
 import { emailConfirmationPath } from './lib/emailConfirmation'
 import './DemoLogin.css'
 import BrandLogo from './BrandLogo'
+import LoadingIndicator from './LoadingIndicator'
 
 export default function AuthGate() {
   const [session, setSession] = useState(null)
@@ -77,7 +78,7 @@ export default function AuthGate() {
     } catch (failure) { setError(failure.message) } finally { registrationInProgress.current = false; setSigningIn(false) }
   }
 
-  if (loading) return <div className="login-screen auth-screen"><div className="login-card">Connecting securely…</div></div>
+  if (loading) return <div className="login-screen auth-screen"><div className="login-card"><LoadingIndicator label="Connecting securely…" /></div></div>
   if (session) return <App />
   return <div className="login-screen auth-screen"><div className="login-card">
     <form onSubmit={registering ? register : event => { event.preventDefault(); signIn({ email, password }) }}>
@@ -112,9 +113,10 @@ export default function AuthGate() {
             </button>
           </div>
         </div>
-        <button className="primary login-button" disabled={!supabase}>{signingIn ? 'Please wait…' : registering ? 'Request operator access' : 'Sign in to VSU InventoScan'}</button>
+        <button className="primary login-button" disabled={!supabase}>{registering ? 'Request operator access' : 'Sign in to VSU InventoScan'}</button>
         <button type="button" className="auth-switch" onClick={() => { setRegistering(!registering); setShowPassword(false); setError('') }}>{registering ? 'Back to sign in' : 'Create an account'}</button>
       </fieldset>
+      {signingIn && <LoadingIndicator label={registering ? 'Submitting your request…' : 'Signing in…'} />}
       {!registering && <a className="auth-link" href={emailConfirmationPath}>Resend confirmation email</a>}
     </form>
   </div></div>

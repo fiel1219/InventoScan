@@ -1,0 +1,44 @@
+.loading-indicator {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 16px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.loading-indicator-fullscreen {
+  min-height: 100svh;
+  color: #143a26;
+}
+
+.loading-indicator-grid {
+  display: grid;
+  justify-items: center;
+}
+
+.loading-indicator-row {
+  display: flex;
+}
+
+.loading-indicator-tip {
+  width: 0;
+  height: 0;
+  margin-inline: -5px;
+  border-inline: 10px solid transparent;
+  border-bottom: 18px solid #48fd00;
+  filter: drop-shadow(0 0 5px #65fc0d);
+  animation: inventoscan-loading-pulse 1s infinite;
+}
+
+@keyframes inventoscan-loading-pulse {
+  0%, 100% { opacity: 0.1; }
+  30% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-indicator-tip {
+    animation: none;
+  }
+}

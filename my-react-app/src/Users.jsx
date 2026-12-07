@@ -4,6 +4,7 @@ import { filterUsers, laboratoryRoles, loadUserLaboratories } from './lib/userLa
 import './Users.css'
 import TableScroll from './TableScroll'
 import DetailsDialog from './DetailsDialog'
+import LoadingIndicator from './LoadingIndicator'
 
 const demoEmails = new Set([
   'demo.admin@inventoscan.test',
@@ -115,7 +116,7 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
       <label>Role<select aria-label="Role" value={role} onChange={event => setRole(event.target.value)}>{['All', 'System Admin', ...laboratoryRoles, 'Unassigned'].map(value => <option key={value}>{value}</option>)}</select></label>
       <label>Laboratory<select aria-label="Laboratory filter" value={laboratory} onChange={event => setLaboratory(event.target.value)}><option value="">All laboratories</option>{laboratories.map(lab => <option key={lab.id} value={lab.id}>{lab.name}</option>)}</select></label>
     </div>
-    {loading ? <p role="status">Loading users…</p> : !error && <>
+    {loading ? <LoadingIndicator label="Loading personnel…" /> : !error && <>
       {!visible.length ? <div className="empty">No users match these filters.</div> : <TableScroll className="mobile-summary-table" label="User accounts">
         <table><thead><tr><th>NAME</th><th>EMAIL</th><th className="desktop-table-column">SYSTEM ROLE</th>
           <th className="desktop-table-column">LABORATORY / ROLE</th><th className="desktop-table-column">STATUS</th>

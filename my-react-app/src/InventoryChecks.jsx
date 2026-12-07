@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import AppIcon from './AppIcon'
+import LoadingIndicator from './LoadingIndicator'
 import { supabase } from './lib/supabase'
 import { itemLabel, itemName } from './lib/inventory'
 import { localDateValue } from './lib/dates'
@@ -153,7 +154,7 @@ export default function InventoryChecks({ laboratoryId, shelves, onChange, regis
       setError(failure.code === 'PGRST202' ? 'Inventory checks need a system update. Please contact your System Admin.' : failure.message)
     } finally { setBusy(false) }
   }
-  const historyContent = historyLoading ? <p role="status">Loading checks…</p>
+  const historyContent = historyLoading ? <LoadingIndicator label="Loading checks…" />
     : historyError ? <p role="alert" className="connection-error">{historyError} <button type="button" className="secondary" onClick={() => setHistoryVersion(value => value + 1)}>Retry</button></p>
     : historySetupRequired ? null
     : !history.length ? <p>No saved checks in {monthLabel}.</p>
