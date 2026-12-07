@@ -1,0 +1,83 @@
+/*
+ * From Uiverse.io by Danishrehman786 - https://uiverse.io/Danishrehman786/kind-grasshopper-43
+ * MIT License, Copyright (c) Danishrehman786 (Danish Rehman)
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+.loading-indicator {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.loading-indicator ~ .loading-indicator {
+  visibility: hidden;
+}
+
+.loading-indicator-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.loading-indicator-row {
+  display: flex;
+}
+
+.loading-indicator-tip {
+  width: 0;
+  height: 0;
+  margin: 0 -6px;
+  border-inline: 12px solid transparent;
+  border-bottom: 22px solid #48fd00;
+  filter: drop-shadow(0 0 18px #65fc0d);
+  animation: inventoscan-loading-pulse 1s infinite;
+  animation-delay: var(--triangle-delay);
+}
+
+.loading-indicator-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes inventoscan-loading-pulse {
+  0%, 100% {
+    opacity: 0.1;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-indicator-tip {
+    animation-duration: 1.6s;
+    animation-delay: calc(var(--triangle-delay) * 1.6);
+  }
+}

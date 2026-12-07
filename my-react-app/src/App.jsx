@@ -5,6 +5,7 @@ import AppIcon from './AppIcon'
 import BrandLogo from './BrandLogo'
 import DetailsDialog from './DetailsDialog'
 import TableScroll from './TableScroll'
+import LoadingIndicator from './LoadingIndicator'
 import { fetchShelves, fetchLaboratories, fetchTransactions, fetchApprovals, isSupabaseConfigured, returnEquipment, supabase } from './lib/supabase'
 import { InventoryLabels, InventoryScanner, ReturnShelfSelect } from './InventoryQR'
 import { ShelfItemEditDialog, ShelfDetailsDialog, ItemManagement, Reports } from './InventoryFeatures'
@@ -216,7 +217,7 @@ export default function App() {
     </header>
     {assignmentError && <div role="alert" className="connection-error">Could not load account assignments: {assignmentError}</div>}
     {error && <div className="connection-error"><b>Database connection error:</b> {error}</div>}
-    {accountLoading && <p role="status">Loading your laboratory assignments…</p>}
+    {(accountLoading || loading) && <LoadingIndicator label={accountLoading ? 'Loading your laboratory assignments…' : 'Loading inventory…'} />}
     {!loading && !accountLoading && !error && !canAccessInventory && ['Dashboard','Shelves','Items','Scan QR','Reports','Returns','Transaction History','Inventory Checks'].includes(page) && <section className="card page"><h2>{isSystemAdmin ? 'No laboratories available' : 'No laboratory assigned'}</h2><p>{assignmentSetupRequired || laboratorySetupRequired ? 'Laboratory assignments need a system update. Please contact your System Admin.' : isSystemAdmin ? 'Create a laboratory to start managing its inventory.' : 'Ask your System Admin to assign you to a laboratory.'}</p>{isSystemAdmin && <button type="button" className="primary" onClick={()=>go('Users')}>Open Users</button>}{isSystemAdmin && !laboratories.length && <button type="button" className="secondary" onClick={()=>setManagingLaboratories(true)}>Add laboratory</button>}</section>}
 
     {migrationRequired && <section className="card inventory-alerts" role="status"><h2>Inventory setup required</h2><p>You can view inventory. Ask an administrator to complete setup before managing stock, reports, and equipment loans.</p></section>}
@@ -329,6 +330,7 @@ function TransactionHistory({ rows, loading, error }) {
         <Badge>{filteredRows.length} {filteredRows.length === 1 ? 'record' : 'records'}</Badge>
       </div></div>
       {error && <div className="connection-error">{error}</div>}
+      {loading && <LoadingIndicator label="Loading transactions…" />}
       {!loading && !error && !filteredRows.length && <div className="empty">No transactions match this filter.</div>}
       {filteredRows.length > 0 && <TableScroll className="history-table-scroll mobile-summary-table" label="Transaction records">
         <table><thead><tr><th>BORROWER</th><th>ITEM</th><th className="desktop-table-column">BORROWED</th>
@@ -411,7 +413,7 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], labora
   const loan = returning?.loan
   const checkoutNumber = loan?.checkout_unit_number ?? loan?.inventory_units?.unit_number
   const checkoutShelf = loan?.checkout_shelf_code || loan?.inventory_units?.shelves?.code
-  const returnModal = returning && <div className="modal-backdrop">
+  const returnModal = returning && <div className="modal-backdrop return-modal-backdrop">
     <form className="return-modal" aria-label="Return item" onSubmit={confirmReturn}>
       <div className="return-modal-heading">
         <span className="return-modal-icon" aria-hidden="true">↩</span>
@@ -468,6 +470,7 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], labora
       {error && !returning && <div className="connection-error">{error}</div>}
       {returnNotice && <p className="success-message" role="status">{returnNotice}</p>}
       {returnStatusWarning}
+      {loading && <LoadingIndicator label="Loading returns…" />}
       {!loading && !error && !activeReturns.length && <div className="empty">No active loan records are waiting for return.</div>}
       {activeReturns.length > 0 && !matchingReturns.length && <p className="empty" role="status">No active loans match your search.</p>}
       {matchingReturns.length > 0 && <TableScroll className="mobile-summary-table" label="Borrowed equipment">
@@ -500,7 +503,7 @@ function DatabaseTable({ page, onChange, migrationRequired, shelves = [], labora
       <div><h2>Admin Approvals</h2><p>Choose a system role before approving each account</p></div>
       <Badge>{rows.length} {rows.length === 1 ? 'request' : 'requests'}</Badge>
     </div>
-    {loading && <p role="status">Loading requests…</p>}
+    {loading && <LoadingIndicator label="Loading requests…" />}
     {error && <div className="connection-error">{error}</div>}
     <TableScroll className="mobile-summary-table" label="Account approval requests">
       <table><thead><tr><th>NAME</th><th>EMAIL</th><th className="desktop-table-column">ASSIGN ROLE</th>

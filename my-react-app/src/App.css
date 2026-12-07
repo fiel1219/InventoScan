@@ -940,9 +940,13 @@ td {
   padding: 20px;
 }
 
+.return-modal-backdrop {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .return-modal {
-  width: 430px;
-  max-width: 100%;
+  width: min(430px, 100%);
+  min-width: 0;
   max-height: calc(100dvh - 40px);
   overflow-y: auto;
   background: var(--theme-surface, #fff);
@@ -981,6 +985,7 @@ td {
   font-size: var(--desktop-text-body, 13px);
   line-height: 1.6;
   margin: 0 0 22px;
+  overflow-wrap: anywhere;
 }
 
 .return-modal label {
@@ -1023,6 +1028,28 @@ td {
 
 .return-modal-actions button {
   cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .return-modal-backdrop {
+    padding-inline: 12px;
+  }
+
+  .return-modal {
+    width: min(430px, 100%, calc(100vw - 24px));
+    padding: 16px;
+  }
+
+  .return-modal-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .return-modal-actions button {
+    min-width: 0;
+    padding-inline: 8px;
+    white-space: normal;
+  }
 }
 
 .secondary {

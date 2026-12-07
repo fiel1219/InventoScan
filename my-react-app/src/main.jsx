@@ -1,8 +1,9 @@
-import { StrictMode } from 'react'
+import { createElement, lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import './responsive.css'
 import { emailConfirmationPath, readEmailConfirmation } from './lib/emailConfirmation'
+import LoadingIndicator from './LoadingIndicator'
 
 const confirmation = readEmailConfirmation(new URL(window.location.href))
 if (confirmation) {
@@ -17,12 +18,14 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 const root = createRoot(document.getElementById('root'))
-if (confirmation) {
-  import('./EmailConfirmation.jsx').then(({ default: EmailConfirmation }) => {
-    root.render(<StrictMode><EmailConfirmation callback={confirmation} /></StrictMode>)
-  })
-} else {
-  import('./AuthGate.jsx').then(({ default: AuthGate }) => {
-    root.render(<StrictMode><AuthGate /></StrictMode>)
-  })
-}
+const screen = createElement(
+  lazy(() => confirmation ? import('./EmailConfirmation.jsx') : import('./AuthGate.jsx')),
+  { callback: confirmation }
+)
+root.render(
+  <StrictMode>
+    <Suspense fallback={<LoadingIndicator label="Loading InventoScan…" />}>
+      {screen}
+    </Suspense>
+  </StrictMode>
+)
