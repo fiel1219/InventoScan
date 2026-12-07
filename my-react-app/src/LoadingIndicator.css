@@ -2,15 +2,26 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 14px;
-  padding: 16px;
-  text-align: center;
-  font-weight: 600;
+  width: min(328px, 100%);
+  min-height: 180px;
+  margin-inline: auto;
+  background: #222;
+  border-radius: 12px;
 }
 
 .loading-indicator-fullscreen {
+  width: 100%;
   min-height: 100svh;
-  color: #143a26;
+  border-radius: 0;
+}
+
+.loading-indicator-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .loading-indicator-grid {
@@ -25,10 +36,10 @@
 .loading-indicator-tip {
   width: 0;
   height: 0;
-  margin-inline: -5px;
-  border-inline: 10px solid transparent;
-  border-bottom: 18px solid #48fd00;
-  filter: drop-shadow(0 0 5px #65fc0d);
+  margin-inline: -7.5px;
+  border-inline: 15px solid transparent;
+  border-bottom: 27px solid #48fd00;
+  filter: drop-shadow(0 0 22px #65fc0d);
   animation: inventoscan-loading-pulse 1s infinite;
 }
 

@@ -22,7 +22,7 @@ export default function LoadingIndicator({ label, fullscreen = false }) {
           </div>
         ))}
       </div>
-      <span>{label}</span>
+      <span className="loading-indicator-label">{label}</span>
     </div>
   )
 }

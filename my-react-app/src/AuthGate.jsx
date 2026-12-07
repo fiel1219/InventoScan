@@ -78,7 +78,7 @@ export default function AuthGate() {
     } catch (failure) { setError(failure.message) } finally { registrationInProgress.current = false; setSigningIn(false) }
   }
 
-  if (loading) return <div className="login-screen auth-screen"><div className="login-card"><LoadingIndicator label="Connecting securely…" /></div></div>
+  if (loading) return <LoadingIndicator label="Connecting securely…" fullscreen />
   if (session) return <App />
   return <div className="login-screen auth-screen"><div className="login-card">
     <form onSubmit={registering ? register : event => { event.preventDefault(); signIn({ email, password }) }}>
