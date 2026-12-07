@@ -76,21 +76,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-indicator-grid {
-    animation: inventoscan-loading-fade 1.4s ease-in-out infinite alternate;
-  }
-
   .loading-indicator-tip {
-    animation: none;
-  }
-}
-
-@keyframes inventoscan-loading-fade {
-  from {
-    opacity: 0.45;
-  }
-
-  to {
-    opacity: 1;
+    animation-duration: 1.6s;
+    animation-delay: calc(var(--triangle-delay) * 1.6);
   }
 }
