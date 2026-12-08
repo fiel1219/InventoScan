@@ -9,7 +9,7 @@ import LoadingIndicator from './LoadingIndicator'
 import { fetchShelves, fetchLaboratories, fetchTransactions, fetchApprovals, isSupabaseConfigured, returnEquipment, supabase } from './lib/supabase'
 import { InventoryLabels, InventoryScanner, ReturnShelfSelect } from './InventoryQR'
 import { ShelfItemEditDialog, ShelfDetailsDialog, ItemManagement, Reports } from './InventoryFeatures'
-import { activeUnits, itemLabel, itemName, shelfItems, shelfUnits, availableQuantity, inventoryCategoryTotals } from './lib/inventory'
+import { activeUnits, itemLabel, itemName, shelfItems, shelfUnits, availableQuantity, inventoryCategoryTotals, downloadCsv } from './lib/inventory'
 import { LaboratorySelector, LaboratoryManager } from './Laboratories'
 import { storedLaboratory, rememberLaboratory } from './lib/laboratories'
 import Users from './Users'
@@ -349,6 +349,25 @@ function TransactionHistory({ rows, loading, error }) {
   const [filter, setFilter] = useState('all')
   const [details, setDetails] = useState(null)
   const filteredRows = rows.filter(row => filter === 'all' || (filter === 'returned' ? Boolean(row.returned_at) : !row.returned_at))
+  function exportHistory() {
+    const headers = ['Reference', 'Borrower', 'Borrower ID', 'Item', 'Shelf', 'Unit number', 'Borrowed at', 'Expected return', 'Returned at', 'Status', 'Return condition', 'Borrowed by', 'Returned by', 'Comment']
+    downloadCsv('inventoscan-transaction-history.csv', headers, filteredRows.map(record => [
+      record.reference,
+      record.borrowers?.name,
+      record.borrowers?.identity_number,
+      record.checkout_item_name || record.inventory_units?.shelves?.item_type,
+      record.checkout_shelf_code || record.inventory_units?.shelves?.code,
+      record.checkout_unit_number ?? record.inventory_units?.unit_number,
+      record.borrowed_at,
+      record.expected_return_at,
+      record.returned_at,
+      record.returned_at ? 'Returned' : 'Borrowed',
+      record.return_condition?.replaceAll('_', ' '),
+      record.borrowed_by,
+      record.returned_by,
+      record.comment,
+    ]))
+  }
 
   return <>
     <section className="card page transaction-history table-page">
@@ -357,6 +376,7 @@ function TransactionHistory({ rows, loading, error }) {
           {[['all', 'All'], ['borrowed', 'Borrow'], ['returned', 'Return']].map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
         </div>
         <Badge>{filteredRows.length} {filteredRows.length === 1 ? 'record' : 'records'}</Badge>
+        <button type="button" className="primary" disabled={loading || Boolean(error) || !filteredRows.length} onClick={exportHistory}>Export CSV</button>
       </div></div>
       {error && <div className="connection-error">{error}</div>}
       {loading && <LoadingIndicator label="Loading transactions…" />}

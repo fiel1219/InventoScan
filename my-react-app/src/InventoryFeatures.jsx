@@ -335,7 +335,7 @@ export function ItemManagement({ shelves, onChange, canManage = false }) {
   return <><section className="card page inventory-feature item-management">
     <div className="cardhead cardhead-with-search">
       <div><h2>Equipment and Consumables</h2><p>{allEquipment.length} equipment · {allConsumables.length} consumable items</p></div>
-      <button type="button" className="secondary" onClick={exportItems}>Export items CSV</button>
+      <button type="button" className="primary" onClick={exportItems}>Export items CSV</button>
       <input className="cardhead-search" type="search" aria-label="Search items" value={query}
         onChange={event => setQuery(event.target.value)} placeholder="Search by name, reference, or description"/>
     </div>
