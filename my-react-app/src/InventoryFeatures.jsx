@@ -69,7 +69,7 @@ function ItemList({ kind, title, rows, search, onDetails }) {
 
   return <section className="item-list-section" aria-label={title}>
     <h3>{title} <span>{rows.length}</span></h3>
-    {rows.length ? <TableScroll className="inventory-table mobile-summary-table" label={`${title} inventory`} visibleRows={consumable ? undefined : 5}>
+    {rows.length ? <TableScroll className="inventory-table mobile-summary-table" label={`${title} inventory`} visibleRows={5}>
       <table>
         <thead><tr><th className={consumable ? 'desktop-table-column' : undefined}>Reference</th><th>Item name</th>
           <th className={consumable ? undefined : 'desktop-table-column'}>{consumable ? 'Quantity' : 'Status'}</th><th>Details</th></tr></thead>
