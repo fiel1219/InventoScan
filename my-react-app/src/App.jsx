@@ -37,6 +37,10 @@ const navSections = [
 const admin = [{ page: 'Users', label: 'Personnel', icon: 'users' }, { page: 'Admin Approvals', icon: 'approvals' }]
 const Badge = ({children,tone=''}) => <span className={'badge '+tone}>{children}</span>
 
+function waitForRetry() {
+  return new Promise(resolve => window.setTimeout(resolve, 2000))
+}
+
 function emptyShelfCardCount(cardCount, columns) {
   const rows = Math.max(2, Math.ceil(cardCount / columns))
   return rows * columns - cardCount
@@ -99,16 +103,25 @@ export default function App() {
     const version = ++refreshVersion.current
     pendingRefreshes.current++
     try {
-      const [inventory,labs] = await Promise.all([fetchShelves(),fetchLaboratories()])
-      if (version !== refreshVersion.current) return false
-      if (inventory.error || labs.error) throw inventory.error || labs.error
-      setAllShelves(inventory.data || []);setLaboratories(labs.data || []);setLaboratorySetupRequired(Boolean(labs.setupRequired))
-      if (typeof preferredLaboratoryId === 'string') setPreferredLaboratoryId(preferredLaboratoryId)
-      setMigrationRequired(Boolean(inventory.migrationRequired));setUnitActionsRequired(Boolean(inventory.unitActionsRequired))
-      setPermanentDeleteRequired(Boolean(inventory.permanentDeleteRequired));setItemNamesRequired(Boolean(inventory.itemNamesRequired))
-      setItemCategoriesRequired(Boolean(inventory.itemCategoriesRequired));setError('')
-      return true
-    } catch (failure) { if (version === refreshVersion.current) setError(failure.message);return false }
+      while (version === refreshVersion.current) {
+        try {
+          const [inventory,labs] = await Promise.all([fetchShelves(),fetchLaboratories()])
+          if (version !== refreshVersion.current) return false
+          if (inventory.error || labs.error) throw inventory.error || labs.error
+          setAllShelves(inventory.data || []);setLaboratories(labs.data || []);setLaboratorySetupRequired(Boolean(labs.setupRequired))
+          if (typeof preferredLaboratoryId === 'string') setPreferredLaboratoryId(preferredLaboratoryId)
+          setMigrationRequired(Boolean(inventory.migrationRequired));setUnitActionsRequired(Boolean(inventory.unitActionsRequired))
+          setPermanentDeleteRequired(Boolean(inventory.permanentDeleteRequired));setItemNamesRequired(Boolean(inventory.itemNamesRequired))
+          setItemCategoriesRequired(Boolean(inventory.itemCategoriesRequired));setError('')
+          return true
+        } catch (failure) {
+          if (version !== refreshVersion.current) return false
+          setError(failure.message)
+          await waitForRetry()
+        }
+      }
+      return false
+    }
     finally { pendingRefreshes.current--; if (version === refreshVersion.current) setLoading(false) }
   }
   function selectLaboratory(id) {
@@ -129,23 +142,39 @@ export default function App() {
   }, [])
   useEffect(() => {
     let active = true
-    supabase?.auth.getUser().then(async ({ data, error: authError }) => {
-      if (!active) return
-      if (authError) throw authError
-      if (!data.user) { setCurrentUser(null); setUserAssignments([]); return }
-      const { data: account, error: accountError } = await supabase.from('user_accounts').select('id,full_name,email,role,status').eq('email', data.user.email).maybeSingle()
-      if (!active) return
-      if (accountError) { setAssignmentError(accountError.message); setCurrentUser(null); setUserAssignments([]); return }
-      if (account?.id && account.role !== 'Admin') {
-        const result = await loadUserLaboratories(supabase, account.id)
-        if (!active) return
-        setUserAssignments(result.data || []); setAssignmentError(result.error?.message || ''); setAssignmentSetupRequired(Boolean(result.setupRequired))
-      } else { setUserAssignments([]); setAssignmentError(''); setAssignmentSetupRequired(false) }
-      // Commit the profile with its memberships so refreshed roles never use
-      // assignments from a previous account/permission response.
-      setCurrentUser(account || { full_name: data.user.user_metadata?.full_name || 'User', email: data.user.email, role: 'Operator' })
-    }).catch(failure => { if (active) { setAssignmentError(failure.message); setCurrentUser(null); setUserAssignments([]) } })
-      .finally(()=>{if(active)setAccountLoading(false)})
+    const loadAccount = async () => {
+      while (active) {
+        try {
+          const { data, error: authError } = await supabase.auth.getUser()
+          if (!active) return
+          if (authError) throw authError
+          if (!data.user) { setCurrentUser(null); setUserAssignments([]); return }
+          const { data: account, error: accountError } = await supabase.from('user_accounts').select('id,full_name,email,role,status').eq('email', data.user.email).maybeSingle()
+          if (!active) return
+          if (accountError) throw accountError
+          let assignments = []
+          if (account?.id && account.role !== 'Admin') {
+            const result = await loadUserLaboratories(supabase, account.id)
+            if (!active) return
+            if (result.error) throw result.error
+            assignments = result.data || []
+            setAssignmentSetupRequired(Boolean(result.setupRequired))
+          } else setAssignmentSetupRequired(false)
+          setUserAssignments(assignments)
+          setAssignmentError('')
+          setCurrentUser(account || { full_name: data.user.user_metadata?.full_name || 'User', email: data.user.email, role: 'Operator' })
+          return
+        } catch (failure) {
+          if (!active) return
+          setAssignmentError(failure.message)
+          setCurrentUser(null)
+          setUserAssignments([])
+          await waitForRetry()
+        }
+      }
+    }
+    if (supabase) loadAccount().finally(()=>{if(active)setAccountLoading(false)})
+    else setAccountLoading(false)
     return () => { active = false }
   }, [accountVersion])
   const availableLaboratories = accountLoading ? [] : assignedLaboratories(laboratories,currentUser,userAssignments)
