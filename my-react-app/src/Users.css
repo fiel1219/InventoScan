@@ -187,8 +187,21 @@
 
 .user-row-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.users-page .table-scroll td {
+  padding-block: 8px;
+}
+
+.users-page .user-row-actions > button {
+  flex: 0 0 auto;
+  padding: 7px 9px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .user-delete-button {
@@ -237,16 +250,57 @@
   margin-top: 16px;
 }
 
+.user-password-dialog {
+  width: min(520px,calc(100vw - 40px));
+}
+
 .user-password-dialog input {
   border: 1px solid var(--theme-border, #dce1eb);
   border-radius: 7px;
   padding: 10px;
+  padding-right: 44px;
   background: var(--theme-surface, #fff);
   color: var(--theme-text, #444b60);
   font: inherit;
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
+}
+
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.password-visibility-toggle {
+  position: absolute;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--theme-muted, #626b80);
+  cursor: pointer;
+}
+
+.password-visibility-toggle:hover {
+  background: var(--theme-surface-muted, #f3f5f7);
+}
+
+.password-visibility-toggle:focus-visible {
+  outline: 2px solid var(--theme-accent, #087238);
+  outline-offset: 1px;
+}
+
+.password-visibility-toggle svg {
+  width: 20px;
+  height: 20px;
 }
 
 .user-delete-dialog label {

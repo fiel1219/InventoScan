@@ -23,6 +23,7 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
   const [reload, setReload] = useState(0)
   const [deleting, setDeleting] = useState(null), [confirmationEmail, setConfirmationEmail] = useState(''), [deleteError, setDeleteError] = useState('')
   const [passwordTarget, setPasswordTarget] = useState(null), [newPassword, setNewPassword] = useState(''), [confirmPassword, setConfirmPassword] = useState(''), [passwordError, setPasswordError] = useState('')
+  const [showNewPassword, setShowNewPassword] = useState(false), [showConfirmPassword, setShowConfirmPassword] = useState(false)
   useEffect(() => {
     let active = true
     Promise.all([fetchUsers(), supabase ? loadUserLaboratories(supabase) : Promise.resolve({ data: [], setupRequired: true })])
@@ -79,6 +80,7 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
   }
   function openPasswordChange(user) {
     setPasswordTarget(user); setNewPassword(''); setConfirmPassword(''); setPasswordError(''); setSuccess('')
+    setShowNewPassword(false); setShowConfirmPassword(false)
   }
   async function changePassword(event) {
     event.preventDefault()
@@ -206,8 +208,8 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
       <h2 id="user-password-title">Change account password</h2>
       <p><b>{passwordTarget.full_name}</b> · {passwordTarget.email}</p>
       <p>The new password takes effect immediately. The user will need it the next time they sign in.</p>
-      <label>New password<input type="password" autoComplete="new-password" minLength={8} maxLength={128} required disabled={busy} value={newPassword} onChange={event => setNewPassword(event.target.value)}/></label>
-      <label>Confirm new password<input type="password" autoComplete="new-password" minLength={8} maxLength={128} required disabled={busy} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)}/></label>
+      <label>New password<div className="password-input-wrap"><input type={showNewPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={128} required disabled={busy} value={newPassword} onChange={event => setNewPassword(event.target.value)}/><button type="button" className="password-visibility-toggle" aria-label={showNewPassword ? 'Hide new password' : 'Show new password'} aria-pressed={showNewPassword} onClick={() => setShowNewPassword(value => !value)}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{showNewPassword ? <><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0112 5c5.2 0 8.5 5.4 9 6.5a1.2 1.2 0 010 1c-.3.7-1.3 2.2-2.8 3.6M6.2 6.2c-1.8 1.3-2.9 3-3.2 3.8a1.2 1.2 0 000 1C3.5 12.1 6.8 17 12 17c.8 0 1.6-.1 2.3-.4"/></> : <><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.5"/></>}</svg></button></div></label>
+      <label>Confirm new password<div className="password-input-wrap"><input type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={128} required disabled={busy} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)}/><button type="button" className="password-visibility-toggle" aria-label={showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'} aria-pressed={showConfirmPassword} onClick={() => setShowConfirmPassword(value => !value)}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{showConfirmPassword ? <><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0112 5c5.2 0 8.5 5.4 9 6.5a1.2 1.2 0 010 1c-.3.7-1.3 2.2-2.8 3.6M6.2 6.2c-1.8 1.3-2.9 3-3.2 3.8a1.2 1.2 0 000 1C3.5 12.1 6.8 17 12 17c.8 0 1.6-.1 2.3-.4"/></> : <><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.5"/></>}</svg></button></div></label>
       {passwordError && <p role="alert" className="connection-error">{passwordError}</p>}
       <div className="user-assignment-actions"><button type="button" className="secondary" disabled={busy} onClick={() => setPasswordTarget(null)}>Cancel</button><button type="submit" className="primary" disabled={busy || newPassword.length < 8 || !confirmPassword}>{busy ? 'Changing…' : 'Change password'}</button></div>
     </form></div>}
