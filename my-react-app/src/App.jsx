@@ -9,7 +9,7 @@ import LoadingIndicator from './LoadingIndicator'
 import { fetchShelves, fetchLaboratories, fetchTransactions, fetchApprovals, isSupabaseConfigured, returnEquipment, supabase } from './lib/supabase'
 import { InventoryLabels, InventoryScanner, ReturnShelfSelect } from './InventoryQR'
 import { ShelfItemEditDialog, ShelfDetailsDialog, ItemManagement, Reports } from './InventoryFeatures'
-import { activeUnits, itemLabel, itemName, shelfItems, shelfUnits, availableQuantity, inventoryCategoryTotals } from './lib/inventory'
+import { activeUnits, itemLabel, itemName, shelfItems, shelfUnits, availableQuantity, inventoryCategoryTotals, downloadCsv } from './lib/inventory'
 import { LaboratorySelector, LaboratoryManager } from './Laboratories'
 import { storedLaboratory, rememberLaboratory } from './lib/laboratories'
 import Users from './Users'
@@ -36,6 +36,10 @@ const navSections = [
 ]
 const admin = [{ page: 'Users', label: 'Personnel', icon: 'users' }, { page: 'Admin Approvals', icon: 'approvals' }]
 const Badge = ({children,tone=''}) => <span className={'badge '+tone}>{children}</span>
+
+function waitForRetry() {
+  return new Promise(resolve => window.setTimeout(resolve, 2000))
+}
 
 function emptyShelfCardCount(cardCount, columns) {
   const rows = Math.max(2, Math.ceil(cardCount / columns))
@@ -99,16 +103,25 @@ export default function App() {
     const version = ++refreshVersion.current
     pendingRefreshes.current++
     try {
-      const [inventory,labs] = await Promise.all([fetchShelves(),fetchLaboratories()])
-      if (version !== refreshVersion.current) return false
-      if (inventory.error || labs.error) throw inventory.error || labs.error
-      setAllShelves(inventory.data || []);setLaboratories(labs.data || []);setLaboratorySetupRequired(Boolean(labs.setupRequired))
-      if (typeof preferredLaboratoryId === 'string') setPreferredLaboratoryId(preferredLaboratoryId)
-      setMigrationRequired(Boolean(inventory.migrationRequired));setUnitActionsRequired(Boolean(inventory.unitActionsRequired))
-      setPermanentDeleteRequired(Boolean(inventory.permanentDeleteRequired));setItemNamesRequired(Boolean(inventory.itemNamesRequired))
-      setItemCategoriesRequired(Boolean(inventory.itemCategoriesRequired));setError('')
-      return true
-    } catch (failure) { if (version === refreshVersion.current) setError(failure.message);return false }
+      while (version === refreshVersion.current) {
+        try {
+          const [inventory,labs] = await Promise.all([fetchShelves(),fetchLaboratories()])
+          if (version !== refreshVersion.current) return false
+          if (inventory.error || labs.error) throw inventory.error || labs.error
+          setAllShelves(inventory.data || []);setLaboratories(labs.data || []);setLaboratorySetupRequired(Boolean(labs.setupRequired))
+          if (typeof preferredLaboratoryId === 'string') setPreferredLaboratoryId(preferredLaboratoryId)
+          setMigrationRequired(Boolean(inventory.migrationRequired));setUnitActionsRequired(Boolean(inventory.unitActionsRequired))
+          setPermanentDeleteRequired(Boolean(inventory.permanentDeleteRequired));setItemNamesRequired(Boolean(inventory.itemNamesRequired))
+          setItemCategoriesRequired(Boolean(inventory.itemCategoriesRequired));setError('')
+          return true
+        } catch (failure) {
+          if (version !== refreshVersion.current) return false
+          setError(failure.message)
+          await waitForRetry()
+        }
+      }
+      return false
+    }
     finally { pendingRefreshes.current--; if (version === refreshVersion.current) setLoading(false) }
   }
   function selectLaboratory(id) {
@@ -129,23 +142,39 @@ export default function App() {
   }, [])
   useEffect(() => {
     let active = true
-    supabase?.auth.getUser().then(async ({ data, error: authError }) => {
-      if (!active) return
-      if (authError) throw authError
-      if (!data.user) { setCurrentUser(null); setUserAssignments([]); return }
-      const { data: account, error: accountError } = await supabase.from('user_accounts').select('id,full_name,email,role,status').eq('email', data.user.email).maybeSingle()
-      if (!active) return
-      if (accountError) { setAssignmentError(accountError.message); setCurrentUser(null); setUserAssignments([]); return }
-      if (account?.id && account.role !== 'Admin') {
-        const result = await loadUserLaboratories(supabase, account.id)
-        if (!active) return
-        setUserAssignments(result.data || []); setAssignmentError(result.error?.message || ''); setAssignmentSetupRequired(Boolean(result.setupRequired))
-      } else { setUserAssignments([]); setAssignmentError(''); setAssignmentSetupRequired(false) }
-      // Commit the profile with its memberships so refreshed roles never use
-      // assignments from a previous account/permission response.
-      setCurrentUser(account || { full_name: data.user.user_metadata?.full_name || 'User', email: data.user.email, role: 'Operator' })
-    }).catch(failure => { if (active) { setAssignmentError(failure.message); setCurrentUser(null); setUserAssignments([]) } })
-      .finally(()=>{if(active)setAccountLoading(false)})
+    const loadAccount = async () => {
+      while (active) {
+        try {
+          const { data, error: authError } = await supabase.auth.getUser()
+          if (!active) return
+          if (authError) throw authError
+          if (!data.user) { setCurrentUser(null); setUserAssignments([]); return }
+          const { data: account, error: accountError } = await supabase.from('user_accounts').select('id,full_name,email,role,status').eq('email', data.user.email).maybeSingle()
+          if (!active) return
+          if (accountError) throw accountError
+          let assignments = []
+          if (account?.id && account.role !== 'Admin') {
+            const result = await loadUserLaboratories(supabase, account.id)
+            if (!active) return
+            if (result.error) throw result.error
+            assignments = result.data || []
+            setAssignmentSetupRequired(Boolean(result.setupRequired))
+          } else setAssignmentSetupRequired(false)
+          setUserAssignments(assignments)
+          setAssignmentError('')
+          setCurrentUser(account || { full_name: data.user.user_metadata?.full_name || 'User', email: data.user.email, role: 'Operator' })
+          return
+        } catch (failure) {
+          if (!active) return
+          setAssignmentError(failure.message)
+          setCurrentUser(null)
+          setUserAssignments([])
+          await waitForRetry()
+        }
+      }
+    }
+    if (supabase) loadAccount().finally(()=>{if(active)setAccountLoading(false)})
+    else setAccountLoading(false)
     return () => { active = false }
   }, [accountVersion])
   const availableLaboratories = accountLoading ? [] : assignedLaboratories(laboratories,currentUser,userAssignments)
@@ -320,6 +349,25 @@ function TransactionHistory({ rows, loading, error }) {
   const [filter, setFilter] = useState('all')
   const [details, setDetails] = useState(null)
   const filteredRows = rows.filter(row => filter === 'all' || (filter === 'returned' ? Boolean(row.returned_at) : !row.returned_at))
+  function exportHistory() {
+    const headers = ['Reference', 'Borrower', 'Borrower ID', 'Item', 'Shelf', 'Unit number', 'Borrowed at', 'Expected return', 'Returned at', 'Status', 'Return condition', 'Borrowed by', 'Returned by', 'Comment']
+    downloadCsv('inventoscan-transaction-history.csv', headers, filteredRows.map(record => [
+      record.reference,
+      record.borrowers?.name,
+      record.borrowers?.identity_number,
+      record.checkout_item_name || record.inventory_units?.shelves?.item_type,
+      record.checkout_shelf_code || record.inventory_units?.shelves?.code,
+      record.checkout_unit_number ?? record.inventory_units?.unit_number,
+      record.borrowed_at,
+      record.expected_return_at,
+      record.returned_at,
+      record.returned_at ? 'Returned' : 'Borrowed',
+      record.return_condition?.replaceAll('_', ' '),
+      record.borrowed_by,
+      record.returned_by,
+      record.comment,
+    ]))
+  }
 
   return <>
     <section className="card page transaction-history table-page">
@@ -328,6 +376,7 @@ function TransactionHistory({ rows, loading, error }) {
           {[['all', 'All'], ['borrowed', 'Borrow'], ['returned', 'Return']].map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
         </div>
         <Badge>{filteredRows.length} {filteredRows.length === 1 ? 'record' : 'records'}</Badge>
+        <button type="button" className="primary" disabled={loading || Boolean(error) || !filteredRows.length} onClick={exportHistory}>Export CSV</button>
       </div></div>
       {error && <div className="connection-error">{error}</div>}
       {loading && <LoadingIndicator label="Loading transactions…" />}

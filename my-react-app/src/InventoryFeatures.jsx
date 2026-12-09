@@ -69,7 +69,7 @@ function ItemList({ kind, title, rows, search, onDetails }) {
 
   return <section className="item-list-section" aria-label={title}>
     <h3>{title} <span>{rows.length}</span></h3>
-    {rows.length ? <TableScroll className="inventory-table mobile-summary-table" label={`${title} inventory`} visibleRows={consumable ? undefined : 5}>
+    {rows.length ? <TableScroll className="inventory-table mobile-summary-table" label={`${title} inventory`} visibleRows={5}>
       <table>
         <thead><tr><th className={consumable ? 'desktop-table-column' : undefined}>Reference</th><th>Item name</th>
           <th className={consumable ? undefined : 'desktop-table-column'}>{consumable ? 'Quantity' : 'Status'}</th><th>Details</th></tr></thead>
@@ -305,6 +305,21 @@ export function ItemManagement({ shelves, onChange, canManage = false }) {
   const matches = values => values.some(value => String(value || '').toLowerCase().includes(search))
   const equipment = allEquipment.filter(({shelf,item}) => matches([itemLabel(item,shelf),itemName(item,shelf),item.description]))
   const consumables = allConsumables.filter(({shelf,item}) => matches([itemLabel(item.units[0],shelf),item.name,...item.units.map(stock => stock.description)]))
+  function exportItems() {
+    const headers = ['Category', 'Reference', 'Item name', 'Description', 'Quantity', 'Status', 'Condition', 'Shelf code', 'Shelf name', 'Laboratory']
+    const rows = [
+      ...allEquipment.map(({ shelf, item }) => [
+        'Equipment', itemLabel(item, shelf), itemName(item, shelf), item.description || '', 1,
+        item.status.replaceAll('_', ' '), item.condition, shelf.code, shelf.name, shelf.laboratory_name || '',
+      ]),
+      ...allConsumables.map(({ shelf, item }) => [
+        'Consumable', itemLabel(item.units[0], shelf), item.name, item.units[0]?.description || '', item.quantity,
+        item.units.map(unit => unit.status.replaceAll('_', ' ')).join(', '),
+        item.units.map(unit => unit.condition).join(', '), shelf.code, shelf.name, shelf.laboratory_name || '',
+      ]),
+    ]
+    downloadCsv('inventoscan-equipment-and-consumables.csv', headers, rows)
+  }
   const detailsConsumable = details?.kind === 'consumable'
   const detailsRow = details && (detailsConsumable ? allConsumables : allEquipment).find(({ shelf, item }) => shelf.id === details.shelfId && (detailsConsumable ? item.key : item.id) === details.key)
   const editingShelf = shelves.find(shelf => shelf.id === editing?.shelfId)
@@ -320,6 +335,7 @@ export function ItemManagement({ shelves, onChange, canManage = false }) {
   return <><section className="card page inventory-feature item-management">
     <div className="cardhead cardhead-with-search">
       <div><h2>Equipment and Consumables</h2><p>{allEquipment.length} equipment · {allConsumables.length} consumable items</p></div>
+      <button type="button" className="primary" onClick={exportItems}>Export items CSV</button>
       <input className="cardhead-search" type="search" aria-label="Search items" value={query}
         onChange={event => setQuery(event.target.value)} placeholder="Search by name, reference, or description"/>
     </div>

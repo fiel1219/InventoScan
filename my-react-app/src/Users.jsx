@@ -22,6 +22,8 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
   const [busy, setBusy] = useState(false), [saveError, setSaveError] = useState('')
   const [reload, setReload] = useState(0)
   const [deleting, setDeleting] = useState(null), [confirmationEmail, setConfirmationEmail] = useState(''), [deleteError, setDeleteError] = useState('')
+  const [passwordTarget, setPasswordTarget] = useState(null), [newPassword, setNewPassword] = useState(''), [confirmPassword, setConfirmPassword] = useState(''), [passwordError, setPasswordError] = useState('')
+  const [showNewPassword, setShowNewPassword] = useState(false), [showConfirmPassword, setShowConfirmPassword] = useState(false)
   useEffect(() => {
     let active = true
     Promise.all([fetchUsers(), supabase ? loadUserLaboratories(supabase) : Promise.resolve({ data: [], setupRequired: true })])
@@ -34,11 +36,11 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
     return () => { active = false }
   }, [reload])
   useEffect(() => {
-    if (!editing && !deleting) return
-    const escape = event => { if (event.key === 'Escape' && !busy) { setEditing(null); setDeleting(null) } }
+    if (!editing && !deleting && !passwordTarget) return
+    const escape = event => { if (event.key === 'Escape' && !busy) { setEditing(null); setDeleting(null); setPasswordTarget(null) } }
     document.addEventListener('keydown', escape)
     const previous = document.activeElement
-    const dialog = document.getElementById(deleting ? 'user-delete-dialog' : 'user-assignment-dialog')
+    const dialog = document.getElementById(passwordTarget ? 'user-password-dialog' : deleting ? 'user-delete-dialog' : 'user-assignment-dialog')
     dialog?.querySelector('select,input,button')?.focus()
     const trap = event => {
       if (event.key !== 'Tab') return
@@ -50,7 +52,7 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
     }
     dialog?.addEventListener('keydown', trap)
     return () => { document.removeEventListener('keydown', escape); dialog?.removeEventListener('keydown', trap); previous?.focus() }
-  }, [editing, deleting, busy])
+  }, [editing, deleting, passwordTarget, busy])
   const activeAdmins = users.filter(user => user.role === 'Admin' && user.status === 'active').length
   const deletionBlocked = user => user.id === currentUser?.id ? 'You cannot delete your own signed-in account.'
     : user.role === 'Admin' && user.status === 'active' && activeAdmins <= 1 ? 'Keep at least one active System Admin.' : ''
@@ -75,6 +77,33 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
   }
   function openDelete(user) {
     setDeleting(user); setConfirmationEmail(''); setDeleteError(''); setSuccess('')
+  }
+  function openPasswordChange(user) {
+    setPasswordTarget(user); setNewPassword(''); setConfirmPassword(''); setPasswordError(''); setSuccess('')
+    setShowNewPassword(false); setShowConfirmPassword(false)
+  }
+  async function changePassword(event) {
+    event.preventDefault()
+    if (busy || !passwordTarget) return
+    if (newPassword.length < 8) { setPasswordError('Use a password with at least 8 characters.'); return }
+    if (newPassword !== confirmPassword) { setPasswordError('The passwords do not match.'); return }
+    setBusy(true); setPasswordError('')
+    try {
+      if (!supabase) throw new Error('Connection setup required. Please contact an administrator.')
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+      if (sessionError) throw sessionError
+      if (!session?.access_token) throw new Error('Your session has expired. Sign in again and retry.')
+      const { error: failure } = await supabase.functions.invoke('admin-change-user-password', {
+        body: { userId: passwordTarget.id, password: newPassword },
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      })
+      if (failure) {
+        const payload = failure.context instanceof Response ? await failure.context.json().catch(() => null) : null
+        throw new Error(payload?.error || failure.message)
+      }
+      setSuccess(`Password changed for ${passwordTarget.email}.`); setPasswordTarget(null); setNewPassword(''); setConfirmPassword('')
+    } catch (failure) { setPasswordError(failure.message || 'Could not change this account password.') }
+    finally { setBusy(false) }
   }
   function update(index, field, value) { setDraft(rows => rows.map((row, i) => i === index ? { ...row, [field]: value } : row)) }
   async function deleteAccount(event) {
@@ -128,6 +157,7 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
             <td className="desktop-table-column">{user.status}</td>
             <td className="desktop-table-column"><div className="user-row-actions">
               <button type="button" className="secondary" disabled={rolesDisabled} onClick={() => open(user)} aria-label={`Manage assignments for ${user.full_name}`}>Manage roles</button>
+              <button type="button" className="secondary" disabled={busy} onClick={() => openPasswordChange(user)} aria-label={`Change password for ${user.full_name}`}>Change password</button>
               <button type="button" className="user-delete-button" disabled={busy || !!deletionBlocked(user)} title={deletionBlocked(user) || undefined}
                 aria-label={`Delete account for ${user.full_name}`} onClick={() => openDelete(user)}>Delete account</button>
             </div></td>
@@ -140,11 +170,13 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
     </section>
     {details && <DetailsDialog title="User details" actions={<>
       <button type="submit" value="manage" className="secondary" disabled={rolesDisabled}>Manage roles</button>
+      <button type="submit" value="password" className="secondary" disabled={busy}>Change password</button>
       <button type="submit" value="delete" className="user-delete-button" disabled={busy || !!deletionBlocked(details)}
         title={deletionBlocked(details) || undefined}>Delete account</button>
     </>} onClose={action => {
       setDetailsId(null)
       if (action === 'manage' && !rolesDisabled) open(details)
+      if (action === 'password' && !busy) openPasswordChange(details)
       if (action === 'delete' && !busy && !deletionBlocked(details)) openDelete(details)
     }}>
       <dl>
@@ -171,6 +203,15 @@ export default function Users({ laboratories, laboratorySetupRequired, onAccount
       </fieldset>
       {saveError && <p role="alert" className="connection-error">{saveError}</p>}
       <div className="user-assignment-actions"><button type="button" className="secondary" disabled={busy} onClick={() => setEditing(null)}>Cancel</button><button type="submit" className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save assignments'}</button></div>
+    </form></div>}
+    {passwordTarget && <div className="modal-backdrop"><form id="user-password-dialog" className="user-assignment-dialog user-password-dialog" role="dialog" aria-modal="true" aria-labelledby="user-password-title" onSubmit={changePassword}>
+      <h2 id="user-password-title">Change account password</h2>
+      <p><b>{passwordTarget.full_name}</b> · {passwordTarget.email}</p>
+      <p>The new password takes effect immediately. The user will need it the next time they sign in.</p>
+      <label>New password<div className="password-input-wrap"><input type={showNewPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={128} required disabled={busy} value={newPassword} onChange={event => setNewPassword(event.target.value)}/><button type="button" className="password-visibility-toggle" aria-label={showNewPassword ? 'Hide new password' : 'Show new password'} aria-pressed={showNewPassword} onClick={() => setShowNewPassword(value => !value)}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{showNewPassword ? <><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0112 5c5.2 0 8.5 5.4 9 6.5a1.2 1.2 0 010 1c-.3.7-1.3 2.2-2.8 3.6M6.2 6.2c-1.8 1.3-2.9 3-3.2 3.8a1.2 1.2 0 000 1C3.5 12.1 6.8 17 12 17c.8 0 1.6-.1 2.3-.4"/></> : <><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.5"/></>}</svg></button></div></label>
+      <label>Confirm new password<div className="password-input-wrap"><input type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={128} required disabled={busy} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)}/><button type="button" className="password-visibility-toggle" aria-label={showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'} aria-pressed={showConfirmPassword} onClick={() => setShowConfirmPassword(value => !value)}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{showConfirmPassword ? <><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0112 5c5.2 0 8.5 5.4 9 6.5a1.2 1.2 0 010 1c-.3.7-1.3 2.2-2.8 3.6M6.2 6.2c-1.8 1.3-2.9 3-3.2 3.8a1.2 1.2 0 000 1C3.5 12.1 6.8 17 12 17c.8 0 1.6-.1 2.3-.4"/></> : <><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.5"/></>}</svg></button></div></label>
+      {passwordError && <p role="alert" className="connection-error">{passwordError}</p>}
+      <div className="user-assignment-actions"><button type="button" className="secondary" disabled={busy} onClick={() => setPasswordTarget(null)}>Cancel</button><button type="submit" className="primary" disabled={busy || newPassword.length < 8 || !confirmPassword}>{busy ? 'Changing…' : 'Change password'}</button></div>
     </form></div>}
     {deleting && <div className="modal-backdrop"><form id="user-delete-dialog" className="user-assignment-dialog user-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="user-delete-title" onSubmit={deleteAccount}>
       <h2 id="user-delete-title">Delete account?</h2>
