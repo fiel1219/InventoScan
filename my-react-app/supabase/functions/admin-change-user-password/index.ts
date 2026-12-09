@@ -39,15 +39,19 @@ Deno.serve(async request => {
     return json(400, { error: 'Choose a user and enter a password between 8 and 128 characters.' })
   }
 
-  const adminClient = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
   const callerEmail = authData.user.email.trim().toLowerCase()
-  const { data: admins, error: adminLookupError } = await adminClient.from('user_accounts')
-    .select('id,email').eq('role', 'Admin').eq('status', 'active')
-  if (adminLookupError) return json(500, { error: 'Could not verify System Admin permissions.' })
-  if (!admins?.some(admin => admin.email?.trim().toLowerCase() === callerEmail)) {
+  const callerClient = createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  })
+  const { data: callerAccount, error: callerAccountError } = await callerClient.from('user_accounts')
+    .select('email,role,status').eq('email', callerEmail).maybeSingle()
+  if (callerAccountError) return json(500, { error: 'Could not verify System Admin permissions.' })
+  if (callerAccount?.role !== 'Admin' || callerAccount.status !== 'active') {
     return json(403, { error: 'Only an active System Admin can change account passwords.' })
   }
 
+  const adminClient = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
   const { data: target, error: targetError } = await adminClient.from('user_accounts')
     .select('email').eq('id', input.userId).maybeSingle()
   if (targetError) return json(500, { error: 'Could not find the selected account.' })
