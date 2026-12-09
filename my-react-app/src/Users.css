@@ -233,6 +233,22 @@
   box-sizing: border-box;
 }
 
+.user-password-dialog>label {
+  margin-top: 16px;
+}
+
+.user-password-dialog input {
+  border: 1px solid var(--theme-border, #dce1eb);
+  border-radius: 7px;
+  padding: 10px;
+  background: var(--theme-surface, #fff);
+  color: var(--theme-text, #444b60);
+  font: inherit;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .user-delete-dialog label {
   overflow-wrap: anywhere;
 }
