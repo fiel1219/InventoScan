@@ -52,7 +52,7 @@ Deno.serve(async request => {
   }
 
   const adminClient = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
-  const { data: target, error: targetError } = await adminClient.from('user_accounts')
+  const { data: target, error: targetError } = await callerClient.from('user_accounts')
     .select('email').eq('id', input.userId).maybeSingle()
   if (targetError) return json(500, { error: 'Could not find the selected account.' })
   if (!target?.email) return json(404, { error: 'The selected account no longer exists.' })
